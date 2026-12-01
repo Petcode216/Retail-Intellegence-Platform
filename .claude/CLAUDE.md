@@ -25,6 +25,7 @@ Type: ML · Notes: ~/Notes/ML/Retail-Intelligence-Platform/ (lesson.md + report.
 - Time cutoffs: history = `InvoiceDate < T`; label window = `T <= InvoiceDate < T + 90 days` (D4).
 - The test snapshot (cutoff 2011-09-11) is touched once, in M9.
 - Generated data goes to `data/interim` (cache) or `data/processed` (clean tables) or `data/features` (model inputs); raw is never modified.
+- Analysis numbers go through `note()` into a JSON file (`reports/eda_findings.json`); markdown reports cite only those (D17). Charts: reference data-viz palette (one color per single series, grey for context, no dual axes), saved to `reports/figures/`.
 
 ## Workflow
 - One step at a time via `/step` → `/close-step`, tied to a milestone in `plan.md`. Tuning against evals is timeboxed (stated in `progress.md`).
