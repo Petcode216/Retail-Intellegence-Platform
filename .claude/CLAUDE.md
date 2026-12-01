@@ -11,6 +11,7 @@ Type: ML · Notes: ~/Notes/ML/Retail-Intelligence-Platform/ (lesson.md + report.
 
 ## Commands
 - Pipeline (raw Excel -> cleaned parquet): `uv run python -m ml.pipeline.clean`
+- Feature snapshots (cleaned parquet -> data/features/snapshots.parquet): `uv run python -m ml.features.snapshot`
 - Tests: `uv run pytest`
 - Run a notebook headless (saves outputs in place): `uv run jupyter nbconvert --to notebook --execute --inplace notebooks/<name>.ipynb`
 - Eval: per model, added from M5 on.
@@ -24,13 +25,13 @@ Type: ML · Notes: ~/Notes/ML/Retail-Intelligence-Platform/ (lesson.md + report.
 ## Conventions
 - Time cutoffs: history = `InvoiceDate < T`; label window = `T <= InvoiceDate < T + 90 days` (D4).
 - The test snapshot (cutoff 2011-09-11) is touched once, in M9.
+- Dates, horizon and paths come from `ml/config.py` only; training rows for an evaluation cutoff E come from `training_cutoffs(E)` (T + 90 d <= E). Exception: `notebooks/03_business_eda.ipynb` keeps its own date constants as a frozen M2 record.
 - Generated data goes to `data/interim` (cache) or `data/processed` (clean tables) or `data/features` (model inputs); raw is never modified.
 - Analysis numbers go through `note()` into a JSON file (`reports/eda_findings.json`); markdown reports cite only those (D17). Charts: reference data-viz palette (one color per single series, grey for context, no dual axes), saved to `reports/figures/`.
 
 ## Workflow
 - One step at a time via `/step` → `/close-step`, tied to a milestone in `plan.md`. Tuning against evals is timeboxed (stated in `progress.md`).
 - **Override of `~/.claude/workflow/guided-coding.md` (D1):** Claude writes all code, core logic included, heavily commented. Phát reviews each step's code and files. Still required: scope + file map stated before building, one quiz per step placed in the end-of-step summary (answered async), `lesson.md` and build log at close, commit only on Phát's yes.
-- Pause after every step for review; do not start the next milestone without Phát's go.
-- Commits: one per step, only after Phát approves.
+- Since 2026-12-01 (D21): run milestones back to back without pausing; close each with the close-step docs and one commit on `ml-platform`. Never push, never create cloud resources; Phát reviews afterwards.
 
 @progress.md
