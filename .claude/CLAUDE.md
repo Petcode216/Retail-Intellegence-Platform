@@ -1,0 +1,35 @@
+# Retail Intelligence Platform
+
+End-to-end ML platform on the UCI Online Retail dataset (segments, churn, CLV, recommendations, sales forecast) feeding a Lovable-built React dashboard; a portfolio project for Phát.
+
+Type: ML · Notes: ~/Notes/ML/Retail-Intelligence-Platform/ (lesson.md + report.md: write-only, never auto-load)
+
+## Project docs (in this folder)
+- `progress.md`: current step, next steps, eval history. Imported below; updated by `/close-step`.
+- `plan.md`: milestones and scope. Read it when choosing the next step or when a request might be out of scope.
+- `decisions.md`: why things are the way they are. Read it before changing a design choice; append when making one.
+
+## Commands
+- Pipeline (raw Excel -> cleaned parquet): `uv run python -m ml.pipeline.clean`
+- Tests: `uv run pytest`
+- Run a notebook headless (saves outputs in place): `uv run jupyter nbconvert --to notebook --execute --inplace notebooks/<name>.ipynb`
+- Eval: per model, added from M5 on.
+
+## Environment
+- WSL2, 4.8 GB RAM (swap often full), 16 CPU threads, RTX 3050 4 GB (not needed: tree models on CPU). Keep memory low: load parquet, not Excel.
+- Raw data `data/raw/Online Retail.xlsx` (UCI, doi 10.24432/C5BW33) is gitignored; download it there to reproduce. Excel read takes ~25 s, so ingest caches `data/interim/raw.parquet`.
+- pandas 3.x: `astype(str)` keeps NaN as NaN (not the string "nan"); string columns use the `str` dtype; copy-on-write is on.
+- Lovable syncs `main`. ML work lives on branch `ml-platform` (D3). The tree holds uncommitted Lovable frontend files: stage explicit paths only, never `git add -A`.
+
+## Conventions
+- Time cutoffs: history = `InvoiceDate < T`; label window = `T <= InvoiceDate < T + 90 days` (D4).
+- The test snapshot (cutoff 2011-09-11) is touched once, in M9.
+- Generated data goes to `data/interim` (cache) or `data/processed` (clean tables) or `data/features` (model inputs); raw is never modified.
+
+## Workflow
+- One step at a time via `/step` → `/close-step`, tied to a milestone in `plan.md`. Tuning against evals is timeboxed (stated in `progress.md`).
+- **Override of `~/.claude/workflow/guided-coding.md` (D1):** Claude writes all code, core logic included, heavily commented. Phát reviews each step's code and files. Still required: scope + file map stated before building, one quiz per step placed in the end-of-step summary (answered async), `lesson.md` and build log at close, commit only on Phát's yes.
+- Pause after every step for review; do not start the next milestone without Phát's go.
+- Commits: one per step, only after Phát approves.
+
+@progress.md

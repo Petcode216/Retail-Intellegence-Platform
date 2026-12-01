@@ -4,7 +4,7 @@ An end-to-end Machine Learning platform built from the **UCI Online Retail Datas
 
 The project combines **Machine Learning, Backend Engineering, Data Engineering, MLOps, and Full-Stack Development** into a single production-oriented system.
 
-> **Project Status:** 🚧 In Development
+> **Project Status:** 🚧 In Development · Roadmap and progress: [PROGRESS.md](PROGRESS.md)
 
 ---
 

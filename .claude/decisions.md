@@ -1,0 +1,50 @@
+# Decisions
+
+One entry per design choice: what, why, what was rejected. Newest at the bottom. Append when making a choice; edit an entry only to mark it superseded.
+
+### D1. Delegated coding mode for this project (2026-12-01)
+Claude writes all code including core logic, heavily commented; Phát reviews each step and approves commits. Why: Phát asked for it while working from a phone ("you finish this project your own… I will review code and files each step"). Kept from the normal ritual: scope + file map before building, one quiz per step (in the end-of-step summary, answered async), lesson.md + build log, commit only on yes, pause after each step. Rejected: guided-coding `TODO(you)` skeletons, which need a keyboard session. Overrides `~/.claude/workflow/guided-coding.md` for this repo only.
+
+### D2. Project type ML; notes at ~/Notes/ML/Retail-Intelligence-Platform/ (2026-12-01)
+The core deliverables are trained and evaluated models (churn, CLV, segmentation, recommendations, forecast). EDA (DA) and the pipeline (DE) are milestones inside it, not the project type.
+
+### D3. Git: branch `ml-platform`, explicit staging, data not committed (2026-12-01)
+Lovable syncs `main`; ML work on `ml-platform` keeps the Lovable editor untouched until the backend is ready to plug in. Only paths created in a step are staged (the tree holds uncommitted Lovable frontend edits that are not this work). Raw xlsx (23 MB, public dataset) and all generated parquet/MLflow files are gitignored; reproducible from code. Rejected: committing on `main` (every push appears in Lovable).
+
+### D4. Time-based snapshot splits with a 90-day horizon (2026-12-01)
+A snapshot at cutoff T has features from `InvoiceDate < T` and labels from `[T, T+90d)`. Cutoffs: train ≤ 2011-03-15, validation 2011-06-13, test 2011-09-11, so the test window ends exactly at the data end (2011-12-10 00:00) and no window ever reaches past a later split's cutoff. Final model for the test run is refit on cutoffs ≤ 2011-06-13; the production model is refit on ≤ 2011-09-11 and scores T = 2011-12-10. Why 90 days: median repeat-purchase gap is 28 days, p80 70, p90 110 (probe on 2011 data), so 90 days covers most normal gaps, and the UI already shows `predictedValue90d`. Rejected: random split (customers' future would leak into training), 60-day horizon (more snapshots but flags ~20% of normal buyers as churned).
+Known risk: the test window is the Sep–Dec holiday ramp (monthly revenue roughly doubles), so base rates and scale shift vs train/val.
+
+### D5. Churn: label, metrics, baseline (2026-12-01)
+Churn = customer with ≥1 purchase before T and none in `[T, T+90d)`. Base rate 0.44 / 0.52 / 0.43 at the three cutoffs, so classes are balanced. Metrics: ROC-AUC (ranking for a retention list), PR-AUC, Brier score (calibration, since the UI shows probabilities). Baselines: majority class and recency-only ranking (a strong one in retail). Rejected: accuracy (hides ranking quality), a single tuned threshold carried from val to test (base rate shifts).
+
+### D6. CLV: target, metrics, baseline (2026-12-01)
+Target = customer revenue in `[T, T+90d)` (≈45% zeros, heavy tail; p99 ≈ £6–9k). Metrics: MAE (£), RMSE, Spearman rank correlation, top-decile revenue capture. Baseline: trailing 90-day spend carried forward. Models: LightGBM with Tweedie loss (made for zero-inflated, positive, skewed targets) and a hurdle model reusing churn. Rejected: plain MSE regression on raw revenue (dominated by a few outliers); BG/NBD via `lifetimes` (unmaintained, breaks on numpy 2 / pandas 3).
+
+### D7. Segmentation: K-Means, clusters named from their profiles (2026-12-01)
+K-Means on log-scaled, standardized behavioral features; k chosen by silhouette + bootstrap stability; each cluster named from its centroid profile using the UI's vocabulary (Champions, Loyal, Potential Loyalists, New, At Risk, Lost). If k ≠ 6 the UI's `SegmentName` list is adjusted. Phát chose this over rule-based RFM quintile scoring (exactly 6 names, but no learning).
+
+### D8. Recommendations: evaluation (2026-12-01)
+Train on interactions before T, test on products each customer buys in `[T, T+90d)`. Metrics: precision@10, recall@10, NDCG@10, catalog coverage; reported for all items and for new-to-customer items (wholesale buyers repurchase a lot). Baseline: global popularity in the 90 days before T.
+
+### D9. Forecast: series, backtest, models (2026-12-01)
+Daily revenue on the 6-day trading week (no Saturday trading in the data; 305 trading days). Rolling-origin backtest; MAE and RMSE primary (MAPE is unstable on low days). Baselines: seasonal naive (same weekday last week), moving average. Candidates: ETS/SARIMA, LightGBM with lag + calendar features. Intervals from backtest residual quantiles or the model's own. Rejected: LSTM/Transformer (305 points, 4.8 GB RAM). Known risk: no prior-year November, so the Q4 surge will be under-forecast.
+
+### D10. Experiment tracking: MLflow, local (2026-12-01)
+Every training run logs params, data version (hash of the cleaned parquet), and metrics to a local MLflow store (gitignored). Why: standard tool, already in the README, and its run/version history feeds the monitoring page later. Rejected: hand-rolled JSON run log (no UI, no model registry).
+
+### D11. Root PROGRESS.md stays as a public roadmap (2026-12-01)
+`.claude/progress.md` is the working state; root `PROGRESS.md` becomes a short public roadmap linked from the README, refreshed when a milestone closes.
+
+### D12. Deploy and Monitor are open decisions (2026-12-01)
+Phát decides the deploy target and monitoring approach after models are tested (M9). Options are listed in `plan.md` M10–M11; nothing is pre-built for them.
+
+### D13. `ml/` is the installed Python package (uv_build module-root = "") (2026-12-01)
+`[tool.uv.build-backend] module-name = "ml", module-root = ""` makes `uv sync` install `ml` in editable mode (a `.pth` file adds the repo root to `sys.path`), so `import ml...` works from tests, notebooks, `python -m` and even `python ml/pipeline/clean.py`. Why: `src/` belongs to the React frontend, so the default `src/<package>/` layout would mix Python and TypeScript. Rejected: pytest `pythonpath = ["."]` plus `sys.path` hacks in notebooks (works only where configured). The uv stub `src/retail_intellegence_platform/` is now unused (deletion pending Phát's OK); its `[project.scripts]` entry was removed.
+
+### D14. Remove purchases that a cancellation exactly reverses (2026-12-01)
+A cancellation of −Q units of product P by customer C is paired (via `merge_asof`, backward in time, one-to-one) with C's most recent earlier purchase of +Q units of P; that purchase is dropped from sales and the cancellation is flagged `matched_purchase`. 2,805 pairs, £436k (≈4% of revenue), including the three largest lines in the data (80,995, 74,215 and 12,540 units, each cancelled minutes later). Why: these orders never happened; keeping them corrupts monetary features, CLV labels and daily revenue spikes. Rejected: netting all cancellations against revenue (5.9k unmatched cancellations are partial returns, guest returns, or returns of pre-Dec-2010 purchases, so netting would mis-date and mis-attribute them); ignoring cancellations (keeps the fake £168k order). Unmatched cancellations stay in `cancellations.parquet` for return-rate features.
+Point-in-time caveat (measured): purchase→cancellation lag median 9 days, p90 70 days, so 243 / 303 / 237 reversed purchases (£24.6k / £9.9k / £6.2k) straddle the 2011-03-15 / 06-13 / 09-11 cutoffs (placed before T, undone after). A snapshot must still see them, so the removed lines are saved to `reversed_purchases.parquet` with `reversed_at`; M3 adds back rows with `InvoiceDate < T <= reversed_at` to the feature history.
+
+### D15. Cleaning rules: explicit non-product list + validity by price/quantity, not keywords (2026-12-01)
+Non-product = {POST, DOT, C2, M, D, S, B, BANK CHARGES, AMAZONFEE, CRUK, PADS} or prefix `GIFT_`, from auditing every code outside the `\d{5}[A-Z]*` pattern; DCGS* codes are real products and are kept. Invalid = Quantity ≤ 0, UnitPrice ≤ 0 or missing Description. Why: the old keyword filter ("CHECK", "DAMAGED"...) is unnecessary (all such adjustments have price 0) and harmful ("BROWN CHECK CAT DOORSTOP" is a real product with 137 sales lines); and under pandas 3 its "NAN" string never matched, so missing descriptions slipped through. Product names: mode of the descriptions per StockCode (645 codes have variants).
