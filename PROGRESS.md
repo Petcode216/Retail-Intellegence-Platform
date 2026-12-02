@@ -10,8 +10,8 @@ Public summary of where the project stands. Detailed working state lives in `.cl
 | M1 | Data pipeline hardening | ✅ 2026-12-01 | `python -m ml.pipeline.clean`: 541,909 raw rows → 519,732 clean sales (every row accounted for); 28 tests |
 | M2 | Business EDA | ✅ 2026-12-01 | [`reports/eda.md`](reports/eda.md): Q4 surge (Nov = 2.2× normal), top 20% customers = 74% of revenue, 86% of repeat gaps ≤ 90 days |
 | M3 | Feature snapshots (point-in-time, 90-day labels) | ✅ 2026-12-01 | `python -m ml.features.snapshot`: 26 features × 10 cutoffs (25,982 rows), leakage-tested |
-| M4 | Customer segmentation (K-Means) | ⏭ next | |
-| M5 | Churn prediction (90 days) | | |
+| M4 | Customer segmentation (K-Means) | ✅ 2026-12-01 | [`reports/segmentation.md`](reports/segmentation.md): 4 segments, next-90-day churn 20% (Champions) → 75% (Lost) |
+| M5 | Churn prediction (90 days) | ⏭ next | |
 | M6 | Customer lifetime value (90 days) | | |
 | M7 | Product recommendations | | |
 | M8 | Sales forecasting (7 / 30 days) | | |
