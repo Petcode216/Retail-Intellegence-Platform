@@ -122,8 +122,9 @@ def _scores(model: RecModel, rows: np.ndarray) -> np.ndarray:
 
 
 def recommend(model: RecModel, customer_ids, k: int = K, exclude_seen: bool = False,
-              batch: int = 1000) -> dict:
-    """Top-k StockCodes per customer. exclude_seen=True gives discovery recommendations."""
+              batch: int = 1000, with_scores: bool = False) -> dict:
+    """Top-k StockCodes per customer. exclude_seen=True gives discovery recommendations.
+    with_scores=True returns (StockCode, score) pairs instead (batch scoring for the UI)."""
     ids = pd.Index(customer_ids)
     rows_all = model.users.get_indexer(ids)
     out = {}
@@ -141,7 +142,8 @@ def recommend(model: RecModel, customer_ids, k: int = K, exclude_seen: bool = Fa
             # Drop excluded (-inf) products: when fewer than k products are eligible, return a
             # shorter list rather than padding it with products the customer already owns.
             t = t[np.isfinite(row_scores[t])]
-            out[c] = model.items[t].tolist()
+            out[c] = (list(zip(model.items[t].tolist(), row_scores[t].round(6).tolist()))
+                      if with_scores else model.items[t].tolist())
     return out
 
 

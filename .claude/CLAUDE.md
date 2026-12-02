@@ -18,6 +18,7 @@ Type: ML · Notes: ~/Notes/ML/Retail-Intelligence-Platform/ (lesson.md + report.
 - Recommendations (val): `uv run python -m ml.recommendation.train` -> reports/recommendation_metrics.json
 - Forecast backtest: `uv run python -m ml.forecasting.train` -> reports/forecasting_metrics.json
 - System eval on TEST (pre-registered D27; rerun only to reproduce): `uv run python -m ml.evaluation.system_eval`
+- Batch scoring (production refit + predictions for the API): `uv run python -m ml.scoring.batch` -> data/predictions/
 - MLflow UI: `uv run mlflow ui --backend-store-uri sqlite:///mlflow.db` (store + `mlruns/` gitignored; configured in `ml/tracking.py`)
 - Tests: `uv run pytest`
 - Run a notebook headless (saves outputs in place): `uv run jupyter nbconvert --to notebook --execute --inplace notebooks/<name>.ipynb`
