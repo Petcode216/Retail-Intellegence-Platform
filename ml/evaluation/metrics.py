@@ -77,7 +77,8 @@ def regression_metrics(y, pred) -> dict[str, float]:
     return {
         "mae": float(np.abs(err).mean()),
         "rmse": float(np.sqrt((err ** 2).mean())),
-        "spearman": float(spearmanr(y, pred).statistic),
+        # A constant prediction (e.g. "everyone spends 0") ranks nobody: Spearman is undefined.
+        "spearman": float(spearmanr(y, pred).statistic) if np.ptp(pred) > 0 else float("nan"),
         "top_decile_capture": top_decile_capture(y, pred),
         "oracle_top_decile_capture": top_decile_capture(y, y),  # best achievable
         "total_pred_vs_actual": float(pred.sum() / y.sum()) if y.sum() > 0 else float("nan"),

@@ -14,6 +14,7 @@ Type: ML · Notes: ~/Notes/ML/Retail-Intelligence-Platform/ (lesson.md + report.
 - Feature snapshots (cleaned parquet -> data/features/snapshots.parquet): `uv run python -m ml.features.snapshot`
 - Segmentation (snapshots -> segments.parquet, MLflow `segmentation`): `uv run python -m ml.segmentation.train`
 - Churn selection (val): `uv run python -m ml.churn.train` -> reports/churn_metrics.json (`selected` config is reused by M6/M9)
+- CLV selection (val): `uv run python -m ml.clv.train` -> reports/clv_metrics.json
 - MLflow UI: `uv run mlflow ui --backend-store-uri sqlite:///mlflow.db` (store + `mlruns/` gitignored; configured in `ml/tracking.py`)
 - Tests: `uv run pytest`
 - Run a notebook headless (saves outputs in place): `uv run jupyter nbconvert --to notebook --execute --inplace notebooks/<name>.ipynb`
