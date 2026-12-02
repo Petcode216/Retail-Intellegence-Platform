@@ -13,8 +13,8 @@ Public summary of where the project stands. Detailed working state lives in `.cl
 | M4 | Customer segmentation (K-Means) | ✅ 2026-12-01 | [`reports/segmentation.md`](reports/segmentation.md): 4 segments, next-90-day churn 20% (Champions) → 75% (Lost) |
 | M5 | Churn prediction (90 days) | ✅ 2026-12-02 | [`reports/churn.md`](reports/churn.md): val ROC-AUC 0.76 vs 0.67 recency-only (logistic regression) |
 | M6 | Customer lifetime value (90 days) | ✅ 2026-12-02 | [`reports/clv.md`](reports/clv.md): Tweedie LightGBM; ranks customers clearly better than trailing spend (Spearman 0.53 vs 0.47) |
-| M7 | Product recommendations | ⏭ next | |
-| M8 | Sales forecasting (7 / 30 days) | | |
+| M7 | Product recommendations | ✅ 2026-12-02 | [`reports/recommendation.md`](reports/recommendation.md): buy-again hits 88% of customers; item-CF doubles popularity for discovery |
+| M8 | Sales forecasting (7 / 30 days) | ⏭ next | |
 | M9 | System evaluation + batch scoring | | |
 | M10 | Deploy | | Approach decided after M9 |
 | M11 | Monitoring | | Approach decided after M9 |
