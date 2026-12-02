@@ -1,18 +1,14 @@
 # Progress
 
 ## Now
-**Milestone:** M5: Churn. **Step:** M4 done 2026-12-01; running M5 next (D21: no pause).
-**Timebox:** M5 tuning = one small LightGBM grid on val; no iterating on val beyond that.
+**Milestone:** M6: CLV. **Step:** M5 done 2026-12-02; running M6 next (D21: no pause).
+**Timebox:** one small Tweedie grid on val; no iterating on val beyond that.
 
 **Next steps, in order**
-1. **M5 Churn (90d)** (D5). Files: `ml/evaluation/metrics.py` (shared metrics + bootstrap CI helper), `ml/churn/{__init__,train}.py`, `tests/test_churn.py`, `reports/churn.md` + `reports/figures/churn_*.png`; add `lightgbm`.
-   - Data: train = snapshots at `training_cutoffs(VAL_CUTOFF)` (01-14, 02-13, 03-15), eval = val snapshot. Test untouched (M9).
-   - First: adversarial validation train vs val (AUC ≫ 0.5 = shift); compare feature sets (all 26 vs window/rate-only).
-   - Models: majority baseline, recency-only baseline (score = recency_days), logistic regression (scaled), LightGBM. Pick on val ROC-AUC (all customers AND recency ≤ 90 d slice); calibrate the winner on val (no CV across stacked snapshots; group by CustomerID if CV is ever needed).
-   - Log every run to MLflow experiment `churn`; save the chosen model config so M9 can refit on `training_cutoffs(TEST_CUTOFF)` and `training_cutoffs(SCORE_CUTOFF)`.
-   - Step eval: val ROC-AUC / PR-AUC / Brier vs recency baseline, both slices.
-2. **M6 CLV (90d revenue)** (D6): baseline trailing spend, LightGBM Tweedie, hurdle = (1 − p_churn) × E[spend | active]; MAE, RMSE, Spearman, top-decile capture on val.
-3. **M7 Recommendations** (D8), **M8 Forecast** (D9), **M9 System eval + batch scoring**, **M10 Deploy**, **M11 Monitor**, **M12 Report** (D21: run through without pausing).
+1. **M6 CLV (90d revenue)** (D6). Files: `ml/clv/{__init__,train}.py`, `tests/test_clv.py`, `reports/clv.md` + figures. Train on training_cutoffs(VAL), evaluate on val (all + active slice).
+   - Candidates: baseline trailing (spend_90d carried forward), baseline spend rate (spend_per_30d × 3), LightGBM Tweedie (variance power grid 1.2/1.5), hurdle = P(active) from the M5 selected churn config (`ml.churn.train.load_selected` + `fit_model`) × E[spend | active] (LightGBM regression on log1p target over buyers only, back-transformed with smearing).
+   - Metrics: MAE, RMSE, Spearman, top-decile capture, total predicted / actual (calibration of totals). Select by MAE with Spearman as tie-break; record in decisions.
+2. **M7 Recommendations** (D8), **M8 Forecast** (D9), **M9 System eval + batch scoring**, **M10 Deploy**, **M11 Monitor**, **M12 Report** (D21: run through without pausing).
 
 ## Eval score history
 | Date | Step / change | Metric 1 | Metric 2 | Notes |
@@ -21,13 +17,14 @@
 | 2026-12-01 | M2 business EDA | notebook 03 runs clean (6.5 s) | 69 findings → `reports/eda_findings.json` | 90-day horizon confirmed (86% of gaps ≤ 90 d). Churn base rate 0.443 / 0.524 / 0.430 at train/val/test cutoffs. Top 20% customers = 74% revenue. Notebook 02 = pipeline output check (validation 0 failures on disk). |
 | 2026-12-01 | M3 feature snapshots | tests 46/46 green (18 new) | churn base rate 0.443 / 0.524 / 0.430 (train-last / val / test) = EDA D | 25,982 rows over 10 cutoffs, 26 features, 0 NaN; restored reversals 243 / 303 / 237; build 1.8 s. Covariate shift: median tenure 44 → 125 → 194 d (train → val → test). Recently active (≤ 90 d) share: val 70.7%, test 56.2%; their churn 0.445 / 0.310. Tests now 46. |
 | 2026-12-01 | M4 segmentation (K-Means k=4) | silhouette 0.248, stability ARI 0.815 | segment-only churn AUC 0.712 (val) | Champions / At Risk / New / Lost: next-90d churn 0.20 / 0.55 / 0.60 / 0.75; val model → score transfer ARI 0.40, so production refits on the scoring snapshot. Tests 53. |
+| 2026-12-02 | M5 churn selection (logreg, 18 window/rate features) | val ROC-AUC 0.760 [0.742, 0.777] all / 0.763 active | Brier 0.206, ECE 0.094 | recency-only 0.672 / 0.615; gain on active +0.15 [0.125, 0.174]; best LightGBM 0.756 / 0.761; train-vs-val adversarial AUC 0.999. Tests 63. |
 
 ## Checklist
 - [x] M1 Data pipeline hardening (2026-12-01)
 - [x] M2 Business EDA (2026-12-01)
 - [x] M3 Feature snapshots (2026-12-01)
 - [x] M4 Segmentation (2026-12-01)
-- [ ] M5 Churn (90d)
+- [x] M5 Churn (90d) (2026-12-02)
 - [ ] M6 CLV (90d)
 - [ ] M7 Recommendations
 - [ ] M8 Sales forecast

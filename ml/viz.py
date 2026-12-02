@@ -24,6 +24,7 @@ BLUE = "#257de0"  # the series the chart is about
 ORANGE = "#f47230"  # a second series to compare (max 3 series in one plot)
 AQUA = "#00b894"  # third series
 MUTED = "#bdbdbd"  # context: everything that is not the point
+RED = "#ec4647"  # diverging pole opposite BLUE (polarity: e.g. raises vs lowers risk)
 
 FIG_DIR = Path(__file__).resolve().parents[1] / "reports" / "figures"
 

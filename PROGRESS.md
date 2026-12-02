@@ -1,6 +1,6 @@
 # Retail Intelligence Platform — Roadmap
 
-**Status:** 🚧 In development · **Last updated:** 2026-12-01 · **Branch:** `ml-platform`
+**Status:** 🚧 In development · **Last updated:** 2026-12-02 · **Branch:** `ml-platform`
 
 Public summary of where the project stands. Detailed working state lives in `.claude/progress.md`, design reasons in `.claude/decisions.md`.
 
@@ -11,8 +11,8 @@ Public summary of where the project stands. Detailed working state lives in `.cl
 | M2 | Business EDA | ✅ 2026-12-01 | [`reports/eda.md`](reports/eda.md): Q4 surge (Nov = 2.2× normal), top 20% customers = 74% of revenue, 86% of repeat gaps ≤ 90 days |
 | M3 | Feature snapshots (point-in-time, 90-day labels) | ✅ 2026-12-01 | `python -m ml.features.snapshot`: 26 features × 10 cutoffs (25,982 rows), leakage-tested |
 | M4 | Customer segmentation (K-Means) | ✅ 2026-12-01 | [`reports/segmentation.md`](reports/segmentation.md): 4 segments, next-90-day churn 20% (Champions) → 75% (Lost) |
-| M5 | Churn prediction (90 days) | ⏭ next | |
-| M6 | Customer lifetime value (90 days) | | |
+| M5 | Churn prediction (90 days) | ✅ 2026-12-02 | [`reports/churn.md`](reports/churn.md): val ROC-AUC 0.76 vs 0.67 recency-only (logistic regression) |
+| M6 | Customer lifetime value (90 days) | ⏭ next | |
 | M7 | Product recommendations | | |
 | M8 | Sales forecasting (7 / 30 days) | | |
 | M9 | System evaluation + batch scoring | | |
