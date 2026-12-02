@@ -15,7 +15,7 @@ Public summary of where the project stands. Detailed working state lives in `.cl
 | M6 | Customer lifetime value (90 days) | ✅ 2026-12-02 | [`reports/clv.md`](reports/clv.md): Tweedie LightGBM; ranks customers clearly better than trailing spend (Spearman 0.53 vs 0.47) |
 | M7 | Product recommendations | ✅ 2026-12-02 | [`reports/recommendation.md`](reports/recommendation.md): buy-again hits 88% of customers; item-CF doubles popularity for discovery |
 | M8 | Sales forecasting (7 / 30 days) | ✅ 2026-12-02 | [`reports/forecasting.md`](reports/forecasting.md): ARIMAX, daily WAPE 32% vs 41% seasonal naive |
-| M9 | System evaluation + batch scoring | ⏭ next | |
+| M9 | System evaluation + batch scoring | 🚧 eval done 2026-12-02 | [`reports/system_eval.md`](reports/system_eval.md): all 5 pre-registered test criteria pass |
 | M10 | Deploy | | Approach decided after M9 |
 | M11 | Monitoring | | Approach decided after M9 |
 | M12 | Final report | | |
