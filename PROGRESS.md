@@ -14,8 +14,8 @@ Public summary of where the project stands. Detailed working state lives in `.cl
 | M5 | Churn prediction (90 days) | ✅ 2026-12-02 | [`reports/churn.md`](reports/churn.md): val ROC-AUC 0.76 vs 0.67 recency-only (logistic regression) |
 | M6 | Customer lifetime value (90 days) | ✅ 2026-12-02 | [`reports/clv.md`](reports/clv.md): Tweedie LightGBM; ranks customers clearly better than trailing spend (Spearman 0.53 vs 0.47) |
 | M7 | Product recommendations | ✅ 2026-12-02 | [`reports/recommendation.md`](reports/recommendation.md): buy-again hits 88% of customers; item-CF doubles popularity for discovery |
-| M8 | Sales forecasting (7 / 30 days) | ⏭ next | |
-| M9 | System evaluation + batch scoring | | |
+| M8 | Sales forecasting (7 / 30 days) | ✅ 2026-12-02 | [`reports/forecasting.md`](reports/forecasting.md): ARIMAX, daily WAPE 32% vs 41% seasonal naive |
+| M9 | System evaluation + batch scoring | ⏭ next | |
 | M10 | Deploy | | Approach decided after M9 |
 | M11 | Monitoring | | Approach decided after M9 |
 | M12 | Final report | | |

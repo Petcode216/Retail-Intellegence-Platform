@@ -1,16 +1,18 @@
 # Progress
 
 ## Now
-**Milestone:** M8: Forecast. **Step:** M7 done 2026-12-02; running M8 next (D21: no pause).
-**Timebox:** one backtest per candidate family; no tuning beyond a small grid.
+**Milestone:** M9: System eval + batch scoring. **Step:** M8 done 2026-12-02; running M9 next (D21: no pause).
+**Timebox:** test set used once per model; no changes to model choices after seeing test results (findings go to the report).
 
 **Next steps, in order**
-1. **M8 Sales forecast** (D9). Files: `ml/forecasting/{__init__,train}.py`, `tests/test_forecasting.py`, `reports/forecasting.md` + figures; add `statsmodels`.
-   - Series: daily revenue (all clean sales incl. guests) on trading days only (no Saturdays; closures removed), drop partial 2011-12-09 (D16).
-   - Backtest: rolling origin, weekly origins over the last ~12 weeks before 2011-12-09 (or before the M9 holdout), horizons 7 and 30 trading days... decide trading-day vs calendar horizon and record it.
-   - Candidates: seasonal naive (same weekday last week), moving average (4 same-weekdays), ETS / SARIMA with weekly seasonality (period 6), LightGBM on lags + calendar + trend. Intervals: empirical residual quantiles from the backtest; report 80% coverage.
-   - Metrics: MAE, RMSE, WAPE; selection by mean MAE over origins and horizons.
-2. **M9 System eval + batch scoring**, **M10 Deploy**, **M11 Monitor**, **M12 Report** (D21).
+1. **M9 System eval + batch scoring.** Files: `ml/evaluation/system_eval.py` (test-set evaluation of all models, once), `ml/scoring/{__init__,batch}.py` (production predictions at 2011-12-10 → `data/predictions/*.parquet` + `*.json` shaped like `src/lib/types.ts`), tests, `reports/system_eval.md` + figures.
+   - Churn: refit selected config on training_cutoffs(TEST) → test snapshot (2011-09-11): ROC-AUC, PR-AUC, Brier, ECE with bootstrap CIs; all + active slice; vs recency baseline refit the same way; error analysis by slice (UK/export, one-time vs repeat, segment, tenure band); reliability.
+   - CLV: same refit/test; MAE, Spearman, top-decile capture vs trailing baseline, CIs; slices.
+   - Recommendations: fit at TEST cutoff, truth = [test, +90d): both tracks vs baselines.
+   - Forecast: holdout origin 2011-11-09, 30 days (to 2011-12-08): WAPE vs seasonal naive, interval coverage.
+   - Segmentation: production segments already from M4; report segment churn rates on test (apply refit-on-test-cutoff? keep simple: separation on test).
+   - Batch scoring: production refit on training_cutoffs(SCORE) → churn probability + risk level, CLV 90d, segment, top-10 discovery recommendations for all 4,324 customers; 7/30-day forecast from 2011-12-10 with intervals; product stats + bought-together; KPIs. Record model versions + metrics for the monitoring page.
+2. **M10 Deploy** (FastAPI serving the batch predictions, Docker, local only per D21), **M11 Monitor** (PSI drift + prediction distribution), **M12 Report**.
 
 ## Eval score history
 | Date | Step / change | Metric 1 | Metric 2 | Notes |
@@ -22,6 +24,7 @@
 | 2026-12-02 | M5 churn selection (logreg, 18 window/rate features) | val ROC-AUC 0.760 [0.742, 0.777] all / 0.763 active | Brier 0.206, ECE 0.094 | recency-only 0.672 / 0.615; gain on active +0.15 [0.125, 0.174]; best LightGBM 0.756 / 0.761; train-vs-val adversarial AUC 0.999. Tests 63. |
 | 2026-12-02 | M6 CLV selection (LightGBM Tweedie) | val MAE £425 [373, 478] vs trailing £440 (gain CI [−11, +38]) | Spearman 0.533 vs 0.465 (gain CI [+0.042, +0.093]) | top-10% capture 61% (oracle 70%); total pred/actual 1.006; hurdle 442 MAE. Tests 67. |
 | 2026-12-02 | M7 recommendations | repeats: buy-again NDCG@10 0.411, hit 88% (popularity 0.158) | discovery: item-CF NDCG@10 0.139, hit 55% (popularity 0.072) | 1,341 val customers; catalog coverage 32% (discovery); 6,420 bought-together pairs. Tests 74. |
+| 2026-12-02 | M8 forecast (ARIMAX + weekday dummies) | WAPE 32.5% (7 d) / 32.3% (30 d) | seasonal naive 38.8% / 41.3% | 15 weekly origins Jul–Oct; bias −14.5% (Q4 climb); 30-day total error 15.6%; 80% interval × [0.64, 1.88] week 1. Tests 83. |
 
 ## Checklist
 - [x] M1 Data pipeline hardening (2026-12-01)
@@ -31,7 +34,7 @@
 - [x] M5 Churn (90d) (2026-12-02)
 - [x] M6 CLV (90d) (2026-12-02)
 - [x] M7 Recommendations (2026-12-02)
-- [ ] M8 Sales forecast
+- [x] M8 Sales forecast (2026-12-02)
 - [ ] M9 System eval + batch scoring
 - [ ] M10 Deploy (decide with Phát)
 - [ ] M11 Monitor (decide with Phát)
