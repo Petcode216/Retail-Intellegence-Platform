@@ -75,6 +75,10 @@
 }
 
 :root {
+  /* The app is always dark. Telling the browser so makes NATIVE widgets (the <select> dropdown
+     list, scrollbars, date pickers) render dark too. Without it Chrome/Edge drew option lists
+     on a white background while the options inherited our light text: invisible choices. */
+  color-scheme: dark;
   --radius: 0.625rem;
 
   --ink: oklch(0.163 0.013 262);
@@ -147,4 +151,11 @@
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
+}
+
+/* Belt and braces for the dropdown fix above: give <option> rows our own surface and text
+   colours, so the list stays readable even where a browser ignores color-scheme. */
+select option {
+  background-color: var(--popover);
+  color: var(--foreground);
 }
