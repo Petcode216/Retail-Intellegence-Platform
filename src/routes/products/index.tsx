@@ -104,7 +104,9 @@ function ProductsListPage() {
         <div>
           <div className="flex items-center gap-2">
             <Package className="h-4 w-4 text-cyan" />
-            <span className="label-mono text-dim">CATALOG INTELLIGENCE // APRIORI & ASSOCIATION</span>
+            <span className="label-mono text-dim">
+              CATALOG INTELLIGENCE // BOUGHT-TOGETHER (LIFT)
+            </span>
           </div>
           <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Product Catalog

@@ -254,7 +254,7 @@ function ProductDetailPage() {
 
       {/* Two Columns: Market Basket (Frequently Bought Together) & Related Category Products */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Frequently Bought Together (Apriori Association) */}
+        {/* Frequently Bought Together (pair support + lift, D25; not Apriori) */}
         <div className="panel-card p-4 sm:p-6">
           <div className="flex items-center justify-between border-b border-line/60 pb-3">
             <div>

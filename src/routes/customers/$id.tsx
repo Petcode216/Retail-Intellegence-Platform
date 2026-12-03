@@ -19,7 +19,6 @@ import { useEffect, useState } from "react";
 import {
   Area,
   AreaChart,
-  Bar,
   BarChart,
   CartesianGrid,
   ResponsiveContainer,
@@ -28,7 +27,7 @@ import {
   YAxis,
 } from "recharts";
 
-import { currency, number, percent } from "../../lib/format";
+import { compactCurrency, currency, number, percent } from "../../lib/format";
 import { qk } from "../../lib/queries";
 
 export const Route = createFileRoute("/customers/$id")({
@@ -169,7 +168,7 @@ function CustomerDetailPage() {
             {customer.frequency} orders
           </div>
           <div className="mt-1 text-[11px] font-mono text-dim">
-            {customer.totalProducts} units across all orders
+            {number(customer.totalProducts)} distinct products
           </div>
         </div>
 
@@ -205,17 +204,10 @@ function CustomerDetailPage() {
             <div>
               <span className="label-mono text-brand">ANNUAL TIMELINE</span>
               <h3 className="font-display font-semibold text-base text-foreground">
-                12-Month Spend & Order Volume Cadence
+                Monthly Spend
               </h3>
             </div>
-            <div className="flex items-center gap-3 text-xs font-mono text-dim">
-              <span className="flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-brand" /> Spend (£)
-              </span>
-              <span className="flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-cyan" /> Orders
-              </span>
-            </div>
+            <div className="text-xs font-mono text-dim">Hover a month for its order count</div>
           </div>
 
           <div className="mt-6 h-64 w-full">
@@ -235,14 +227,7 @@ function CustomerDetailPage() {
                     tick={{ fontSize: 10, fontFamily: "var(--font-mono)" }}
                   />
                   <YAxis
-                    yAxisId="spend"
-                    tickFormatter={(val) => `£${val}`}
-                    stroke="var(--dim)"
-                    tick={{ fontSize: 10, fontFamily: "var(--font-mono)" }}
-                  />
-                  <YAxis
-                    yAxisId="orders"
-                    orientation="right"
+                    tickFormatter={(val: number) => compactCurrency(val)}
                     stroke="var(--dim)"
                     tick={{ fontSize: 10, fontFamily: "var(--font-mono)" }}
                   />
@@ -254,7 +239,7 @@ function CustomerDetailPage() {
                           <div className="rounded-lg border border-line bg-card p-2.5 font-mono text-xs shadow-xl">
                             <div className="font-bold text-foreground">{d.month}</div>
                             <div className="mt-1 text-brand">Spend: {currency(d.spend)}</div>
-                            <div className="text-cyan">Orders: {d.orders}</div>
+                            <div className="text-dim">Orders: {d.orders}</div>
                           </div>
                         );
                       }
@@ -262,14 +247,12 @@ function CustomerDetailPage() {
                     }}
                   />
                   <Area
-                    yAxisId="spend"
                     type="monotone"
                     dataKey="spend"
                     stroke="var(--brand)"
                     strokeWidth={2}
                     fill="url(#custSpendGrad)"
                   />
-                  <Bar yAxisId="orders" dataKey="orders" fill="var(--cyan)" opacity={0.6} />
                 </AreaChart>
               </ResponsiveContainer>
             ) : (
@@ -302,23 +285,39 @@ function CustomerDetailPage() {
             </div>
 
             <div className="mt-5 border-t border-line/60 pt-4">
-              <span className="label-mono text-risk">CHURN RISK FACTOR ATTRIBUTION</span>
-              <div className="mt-3 space-y-2">
-                {customer.riskFactors.map((f, idx) => (
-                  <div key={idx} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs font-mono">
-                      <span className="text-foreground">{f.label}</span>
-                      <span className="text-dim text-[11px]">{f.note}</span>
-                    </div>
-                    <div className="h-1.5 w-full rounded-full bg-panel">
-                      <div
-                        className="h-1.5 rounded-full bg-risk"
-                        style={{ width: `${f.weight * 100}%` }}
-                      />
-                    </div>
+              <span className="label-mono text-risk">WHAT RAISES RISK (VS AVERAGE CUSTOMER)</span>
+              {customer.riskFactors.length === 0 ? (
+                <p className="mt-3 text-xs text-dim">
+                  Nothing pushes this customer's churn risk above the average customer's.
+                </p>
+              ) : (
+                <>
+                  {customer.riskLevel === "Low" && (
+                    <p className="mt-2 text-[11px] text-dim">
+                      Overall risk is low; these are small upward pushes.
+                    </p>
+                  )}
+                  <div className="mt-3 space-y-2.5">
+                    {(() => {
+                      // Bars are relative to this customer's largest factor (weights are log-odds,
+                      // not shares, so `weight * 100%` overflowed the card for weights > 1).
+                      const top = Math.max(...customer.riskFactors.map((f) => f.weight));
+                      return customer.riskFactors.map((f, idx) => (
+                        <div key={idx} className="space-y-1">
+                          <div className="text-xs font-mono text-foreground">{f.label}</div>
+                          <div className="text-[11px] text-dim leading-snug">{f.note}</div>
+                          <div className="h-1.5 w-full rounded-full bg-panel">
+                            <div
+                              className="h-1.5 rounded-full bg-risk"
+                              style={{ width: `${Math.min(100, (f.weight / top) * 100)}%` }}
+                            />
+                          </div>
+                        </div>
+                      ));
+                    })()}
                   </div>
-                ))}
-              </div>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -342,23 +341,23 @@ function CustomerDetailPage() {
             <table className="w-full text-left text-xs font-mono">
               <thead>
                 <tr className="border-b border-line text-dim">
-                  <th className="pb-2">INVOICE</th>
-                  <th className="pb-2">DATE</th>
-                  <th className="pb-2 text-right">ITEMS</th>
-                  <th className="pb-2 text-right">AMOUNT</th>
-                  <th className="pb-2">LEAD PRODUCT</th>
+                  <th className="pb-2 pr-3">INVOICE</th>
+                  <th className="pb-2 pr-3">DATE</th>
+                  <th className="pb-2 px-3 text-right">ITEMS</th>
+                  <th className="pb-2 px-3 text-right">AMOUNT</th>
+                  <th className="pb-2 pl-3">LEAD PRODUCT</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line/40">
                 {customer.orders.map((ord) => (
                   <tr key={ord.invoiceNo} className="hover:bg-panel/50">
-                    <td className="py-2.5 font-bold text-foreground">#{ord.invoiceNo}</td>
-                    <td className="py-2.5 text-dim">{ord.date}</td>
-                    <td className="py-2.5 text-right num text-foreground">{ord.items}</td>
-                    <td className="py-2.5 text-right num font-semibold text-brand">
+                    <td className="py-2.5 pr-3 font-bold text-foreground">#{ord.invoiceNo}</td>
+                    <td className="py-2.5 pr-3 text-dim whitespace-nowrap">{ord.date}</td>
+                    <td className="py-2.5 px-3 text-right num text-foreground">{ord.items}</td>
+                    <td className="py-2.5 px-3 text-right num font-semibold text-brand">
                       {currency(ord.amount)}
                     </td>
-                    <td className="py-2.5 text-muted-foreground truncate max-w-[150px]">
+                    <td className="py-2.5 pl-3 text-muted-foreground truncate max-w-[150px]">
                       {ord.topProduct}
                     </td>
                   </tr>
@@ -396,8 +395,10 @@ function CustomerDetailPage() {
                     </h4>
                   </div>
                   <div className="mt-1 flex items-center gap-2 text-[11px] font-mono text-dim">
-                    <span>Collaborative filtering score:</span>
-                    <span className="text-brand font-bold">{percent(rec.score, 0)} match</span>
+                    <span title="Sum of cosine similarities to this customer's past products; compare within this list only">
+                      Item-CF score:
+                    </span>
+                    <span className="text-brand font-bold">{rec.score.toFixed(2)}</span>
                   </div>
                 </div>
 

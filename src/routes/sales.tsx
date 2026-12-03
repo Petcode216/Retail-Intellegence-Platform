@@ -98,7 +98,7 @@ function SalesForecastingPage() {
           <div className="flex items-center gap-2">
             <TrendingUp className="h-4 w-4 text-brand" />
             <span className="label-mono text-dim">
-              PREDICTIVE ENGINE // TIME-SERIES ENSEMBLE
+              FORECAST // ARIMAX + WEEKDAY EFFECTS
             </span>
           </div>
           <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">

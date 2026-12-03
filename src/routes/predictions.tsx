@@ -29,10 +29,15 @@ import {
   YAxis,
 } from "recharts";
 
+import { USING_MOCK_DATA } from "../lib/api";
 import { compactCurrency, currency, number, percent } from "../lib/format";
 import { qk } from "../lib/queries";
 import type {
+  ChurnPrediction,
+  ClvPrediction,
   MLModel,
+  RecommendationPrediction,
+  RiskDistribution,
   RiskLevel,
   SimDriverKey,
   SimulationOverrides,
@@ -51,14 +56,15 @@ function PredictionsPage() {
   const { data: churnList = [] } = useQuery(qk.churn());
   const { data: clvList = [] } = useQuery(qk.clv());
   const { data: recsList = [] } = useQuery(qk.recommendations());
-  const { data: customers = [] } = useQuery(qk.customers());
   const { data: products = [] } = useQuery(qk.products());
   const { data: models = [] } = useQuery(qk.models());
   const { data: riskDist = [] } = useQuery(qk.risk());
-
-  const customerMap = useMemo(() => {
-    return new Map(customers.map((c) => [c.id, c]));
-  }, [customers]);
+  // No customer list here on purpose: prediction rows carry their own customer context. The old
+  // version joined them against /customers (first 200 by predicted value), so most rows fell
+  // outside that page and showed "Unknown" / "—", and the high-risk revenue card summed to £0.
+  const highRisk = riskDist.find((r) => r.level === "High");
+  // When the batch job scored everyone (ISO timestamp -> YYYY-MM-DD); same for every row.
+  const scoredOn = churnList[0]?.predictedAt.slice(0, 10);
 
   const productMap = useMemo(() => {
     return new Map(products.map((p) => [p.id, p]));
@@ -82,8 +88,8 @@ function PredictionsPage() {
             Inference & Predictive Analytics
           </h1>
           <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
-            Live machine learning predictions for customer churn probability, 90-day Customer
-            Lifetime Value projections, and personalized next-best-offer recommendations.
+            Batch predictions (snapshot 2011-12-10) for 90-day churn, 90-day customer value and
+            next-best products, with live what-if re-scoring by the production models.
           </p>
         </div>
 
@@ -93,7 +99,7 @@ function PredictionsPage() {
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
             </span>
-            Serving Online
+            {USING_MOCK_DATA ? "Mock data" : "Serving from API"}
           </div>
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-secondary/50 border border-border text-xs font-mono text-muted-foreground">
             <Cpu className="h-3.5 w-3.5 text-muted-foreground" />
@@ -101,7 +107,7 @@ function PredictionsPage() {
           </div>
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-secondary/50 border border-border text-xs font-mono text-muted-foreground">
             <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-            Updated Today
+            {scoredOn ? `Scored ${scoredOn}` : "--"}
           </div>
         </div>
       </div>
@@ -118,7 +124,7 @@ function PredictionsPage() {
           <Flame className="h-4 w-4" />
           <span>Churn Risk Scoring</span>
           <span className="ml-1.5 px-1.5 py-0.2 rounded bg-risk/10 text-risk border border-risk/20 text-[10px] font-mono">
-            {churnList.length} Flagged
+            {highRisk ? number(highRisk.count) : "--"} High risk
           </span>
         </button>
 
@@ -154,26 +160,16 @@ function PredictionsPage() {
       </div>
 
       {activeTab === "churn" && (
-        <ChurnPredictionView
-          churnList={churnList}
-          customerMap={customerMap}
-          model={churnModel}
-          highRiskCount={riskDist.find((r) => r.level === "High")?.count}
-        />
+        <ChurnPredictionView churnList={churnList} model={churnModel} highRisk={highRisk} />
       )}
 
       {activeTab === "clv" && (
-        <ClvPredictionView
-          clvList={clvList}
-          customerMap={customerMap}
-          model={clvModel}
-        />
+        <ClvPredictionView clvList={clvList} model={clvModel} />
       )}
 
       {activeTab === "recommendations" && (
         <RecommendationsView
           recsList={recsList}
-          customerMap={customerMap}
           productMap={productMap}
           model={recModel}
         />
@@ -184,15 +180,15 @@ function PredictionsPage() {
 
 function ChurnPredictionView({
   churnList,
-  customerMap,
   model,
-  highRiskCount,
+  highRisk,
 }: {
-  churnList: any[];
-  customerMap: Map<string, any>;
+  churnList: ChurnPrediction[];
   model: MLModel | undefined;
-  highRiskCount: number | undefined;
+  /** The High band from /risk-distribution: count + lifetime spend over ALL customers. */
+  highRisk: RiskDistribution | undefined;
 }) {
+  const highRiskCount = highRisk?.count;
   const [search, setSearch] = useState("");
   const [filterRisk, setFilterRisk] = useState<RiskLevel | "All">("All");
   // What-if state lives here (not inside the panel) because the Score Distribution chart next
@@ -200,17 +196,16 @@ function ChurnPredictionView({
   const what = useWhatIf();
 
   const filteredPredictions = useMemo(() => {
-    return churnList.filter((item: any) => {
-      const cust = customerMap.get(item.customerId);
+    return churnList.filter((item) => {
       const matchesSearch =
         !search ||
         item.customerId.toLowerCase().includes(search.toLowerCase()) ||
-        cust?.segment.toLowerCase().includes(search.toLowerCase()) ||
-        cust?.country.toLowerCase().includes(search.toLowerCase());
+        item.segment.toLowerCase().includes(search.toLowerCase()) ||
+        item.country.toLowerCase().includes(search.toLowerCase());
       const matchesRisk = filterRisk === "All" || item.riskLevel === filterRisk;
       return matchesSearch && matchesRisk;
     });
-  }, [churnList, customerMap, search, filterRisk]);
+  }, [churnList, search, filterRisk]);
 
   // Which of the 6 bars (sixths of probability) the simulated customer falls in; -1 = none yet.
   const simBucket = what.result ? Math.min(5, Math.floor(what.result.churnProbability * 6)) : -1;
@@ -263,13 +258,11 @@ function ChurnPredictionView({
             <Coins className="h-4 w-4 text-amber" />
           </div>
           <div className="mt-2 text-2xl font-bold font-mono text-amber">
-            {compactCurrency(
-              churnList
-                .filter((c: any) => c.riskLevel === "High")
-                .reduce((acc: number, c: any) => acc + (customerMap.get(c.customerId)?.monetary || 0), 0),
-            )}
+            {highRisk ? compactCurrency(highRisk.lifetimeSpend) : "--"}
           </div>
-          <div className="mt-1 text-xs text-muted-foreground">Historic lifetime spend</div>
+          <div className="mt-1 text-xs text-muted-foreground">
+            Lifetime spend of all {highRisk ? number(highRisk.count) : "--"} High-risk customers
+          </div>
         </div>
       </div>
 
@@ -277,7 +270,7 @@ function ChurnPredictionView({
         <WhatIfPanel
           mode="churn"
           what={what}
-          customerOptions={filteredPredictions.slice(0, 15).map((item: any) => ({
+          customerOptions={filteredPredictions.slice(0, 15).map((item) => ({
             id: item.customerId,
             label: `${item.customerId} · ${item.riskLevel} · ${Math.round(item.churnProbability * 100)}%`,
           }))}
@@ -404,8 +397,7 @@ function ChurnPredictionView({
               </tr>
             </thead>
             <tbody className="divide-y divide-border/30 font-mono">
-              {filteredPredictions.slice(0, 15).map((item: any) => {
-                const cust = customerMap.get(item.customerId);
+              {filteredPredictions.slice(0, 15).map((item) => {
                 const probPct = Math.round(item.churnProbability * 100);
                 return (
                   <tr key={item.customerId} className="hover:bg-secondary/20 transition-colors">
@@ -420,13 +412,13 @@ function ChurnPredictionView({
                       </Link>
                     </td>
                     <td className="py-3 px-4 text-muted-foreground font-sans">
-                      {cust?.segment || "Unknown"}
+                      {item.segment}
                     </td>
                     <td className="py-3 px-4 text-right text-foreground">
-                      {cust ? `${cust.recencyDays}d ago` : "—"}
+                      {item.recencyDays}d ago
                     </td>
                     <td className="py-3 px-4 text-right text-foreground">
-                      {cust ? currency(cust.monetary) : "—"}
+                      {currency(item.monetary)}
                     </td>
                     <td className="py-3 px-4">
                       <div className="w-36 flex items-center gap-2">
@@ -489,11 +481,9 @@ function ChurnPredictionView({
 
 function ClvPredictionView({
   clvList,
-  customerMap,
   model,
 }: {
-  clvList: any[];
-  customerMap: Map<string, any>;
+  clvList: ClvPrediction[];
   model: MLModel | undefined;
 }) {
   const [search, setSearch] = useState("");
@@ -517,21 +507,19 @@ function ClvPredictionView({
     : -1;
 
   const totalProjectedSpend = useMemo(() => {
-    return clvList.reduce((acc: number, item: any) => acc + item.predictedValue, 0);
+    return clvList.reduce((acc, item) => acc + item.predictedValue, 0);
   }, [clvList]);
 
   const avgProjected = clvList.length ? totalProjectedSpend / clvList.length : 0;
 
   const filteredClv = useMemo(() => {
-    return clvList.filter((item: any) => {
-      const cust = customerMap.get(item.customerId);
-      return (
+    return clvList.filter(
+      (item) =>
         !search ||
         item.customerId.toLowerCase().includes(search.toLowerCase()) ||
-        cust?.segment.toLowerCase().includes(search.toLowerCase())
-      );
-    });
-  }, [clvList, customerMap, search]);
+        item.segment.toLowerCase().includes(search.toLowerCase()),
+    );
+  }, [clvList, search]);
 
   return (
     <div className="space-y-6">
@@ -589,7 +577,7 @@ function ClvPredictionView({
         <WhatIfPanel
           mode="clv"
           what={what}
-          customerOptions={filteredClv.slice(0, 15).map((item: any) => ({
+          customerOptions={filteredClv.slice(0, 15).map((item) => ({
             id: item.customerId,
             label: `${item.customerId} · ${currency(item.predictedValue)}`,
           }))}
@@ -684,8 +672,7 @@ function ClvPredictionView({
               </tr>
             </thead>
             <tbody className="divide-y divide-border/30">
-              {filteredClv.slice(0, 15).map((item: any) => {
-                const cust = customerMap.get(item.customerId);
+              {filteredClv.slice(0, 15).map((item) => {
                 return (
                   <tr key={item.customerId} className="hover:bg-secondary/20 transition-colors">
                     <td className="py-3 px-4 font-semibold text-foreground">
@@ -699,10 +686,10 @@ function ClvPredictionView({
                       </Link>
                     </td>
                     <td className="py-3 px-4 text-muted-foreground font-sans">
-                      {cust?.segment || "Unknown"}
+                      {item.segment}
                     </td>
                     <td className="py-3 px-4 text-right text-foreground">
-                      {cust ? currency(cust.monetary) : "—"}
+                      {currency(item.monetary)}
                     </td>
                     <td className="py-3 px-4 text-right text-cyan font-bold text-sm">
                       {currency(item.predictedValue)}
@@ -732,30 +719,27 @@ function ClvPredictionView({
 
 function RecommendationsView({
   recsList,
-  customerMap,
   productMap,
   model,
 }: {
-  recsList: any[];
-  customerMap: Map<string, any>;
+  recsList: RecommendationPrediction[];
   productMap: Map<string, any>;
   model: any;
 }) {
   const [search, setSearch] = useState("");
 
   const filteredRecs = useMemo(() => {
-    return recsList.filter((item: any) => {
-      const cust = customerMap.get(item.customerId);
+    return recsList.filter((item) => {
       const prod = productMap.get(item.productId);
       return (
         !search ||
         item.customerId.toLowerCase().includes(search.toLowerCase()) ||
         item.productDescription.toLowerCase().includes(search.toLowerCase()) ||
-        cust?.segment.toLowerCase().includes(search.toLowerCase()) ||
+        item.segment.toLowerCase().includes(search.toLowerCase()) ||
         prod?.category?.toLowerCase().includes(search.toLowerCase())
       );
     });
-  }, [recsList, customerMap, productMap, search]);
+  }, [recsList, productMap, search]);
 
   return (
     <div className="space-y-6">
@@ -766,9 +750,11 @@ function RecommendationsView({
             <Sparkles className="h-4 w-4 text-violet" />
           </div>
           <div className="mt-2 text-2xl font-bold font-mono text-violet">
-            {recsList.length} Active
+            {model ? number(model.predictionCount) : "--"}
           </div>
-          <div className="mt-1 text-xs text-muted-foreground">Next-best product pairings</div>
+          <div className="mt-1 text-xs text-muted-foreground">
+            Top 10 per scored customer; the table shows each customer's #1
+          </div>
         </div>
 
         <div className="rounded-lg border border-border/60 bg-card p-4">
@@ -820,7 +806,7 @@ function RecommendationsView({
               Automated Next-Best-Offer Feed
             </h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Personalized candidate recommendations ranked by collaborative filtering confidence.
+              Each customer's top new-to-them product, ranked by item-item CF score.
             </p>
           </div>
 
@@ -844,16 +830,19 @@ function RecommendationsView({
                 <th className="py-2.5 px-4 text-left font-sans">Segment</th>
                 <th className="py-2.5 px-4 text-left">Recommended Product</th>
                 <th className="py-2.5 px-4 text-left font-sans">Category</th>
-                <th className="py-2.5 px-4 text-right">Affinity Match</th>
+                <th
+                  className="py-2.5 px-4 text-right"
+                  title="Sum of cosine similarities between this product and the customer's past products. Not a probability: higher = more strongly linked."
+                >
+                  CF Score
+                </th>
                 <th className="py-2.5 px-4 text-right">Price</th>
                 <th className="py-2.5 px-4 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/30">
-              {filteredRecs.map((item: any) => {
-                const cust = customerMap.get(item.customerId);
+              {filteredRecs.map((item) => {
                 const prod = productMap.get(item.productId);
-                const scorePct = Math.round(item.score * 100);
                 return (
                   <tr key={`${item.customerId}-${item.productId}`} className="hover:bg-secondary/20 transition-colors">
                     <td className="py-3 px-4 font-semibold text-foreground">
@@ -867,7 +856,7 @@ function RecommendationsView({
                       </Link>
                     </td>
                     <td className="py-3 px-4 text-muted-foreground font-sans">
-                      {cust?.segment || "Active"}
+                      {item.segment}
                     </td>
                     <td className="py-3 px-4 font-sans font-medium text-foreground">
                       <Link
@@ -883,7 +872,7 @@ function RecommendationsView({
                     </td>
                     <td className="py-3 px-4 text-right">
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-violet/10 text-violet border border-violet/20 font-bold">
-                        {scorePct}% match
+                        {item.score.toFixed(2)}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right text-foreground">

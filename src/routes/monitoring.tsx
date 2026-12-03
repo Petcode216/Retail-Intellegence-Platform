@@ -8,8 +8,6 @@ import {
   Clock,
   Cpu,
   Layers,
-  RefreshCw,
-  Sparkles,
   TrendingUp,
   Workflow,
   Zap,
@@ -28,9 +26,23 @@ import {
   YAxis,
 } from "recharts";
 
-import { compactCurrency, currency, number } from "../lib/format";
+import { currency, number } from "../lib/format";
 import { qk } from "../lib/queries";
 import type { ModelMetric } from "../lib/types";
+
+/** What each model's performanceTrend measures (the API sends only {period, value}). */
+const TREND_METRIC: Record<string, string> = {
+  churn: "ROC-AUC",
+  clv: "Spearman rank correlation",
+  segmentation: "Segment-only churn AUC",
+  recommendation: "NDCG@10, discovery",
+  forecasting: "30-day WAPE (lower is better)",
+};
+/** The batch job is the only way predictions (and retrained models) are produced. */
+const RETRAIN_CMD = "uv run python -m ml.scoring.batch";
+/** Plain count with k/M suffix (was compactCurrency(...).replace("£", "")). */
+const compactNumber = (n: number) =>
+  new Intl.NumberFormat("en-GB", { notation: "compact", maximumFractionDigits: 1 }).format(n);
 
 export const Route = createFileRoute("/monitoring")({
   component: ModelMonitoringPage,
@@ -39,40 +51,28 @@ export const Route = createFileRoute("/monitoring")({
 function ModelMonitoringPage() {
   const { data: models = [] } = useQuery(qk.models());
   const [selectedModelId, setSelectedModelId] = useState<string>("churn");
-  const [retrainingState, setRetrainingState] = useState<Record<string, boolean>>({});
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const activeModel = useMemo(() => {
     return models.find((m) => m.id === selectedModelId) || models[0];
   }, [models, selectedModelId]);
 
   const fleetStats = useMemo(() => {
-    if (!models.length) return { total: 0, healthy: 0, degraded: 0, avgLatency: 0, driftingFeatures: 0 };
+    if (!models.length) return { total: 0, healthy: 0, degraded: 0, driftingFeatures: 0 };
     const healthy = models.filter((m) => m.status === "Healthy").length;
     const degraded = models.filter((m) => m.status === "Degraded").length;
-    const avgLatency = Math.round(
-      models.reduce((acc, m) => acc + m.inferenceLatencyMs, 0) / models.length,
-    );
     const driftingFeatures = models.flatMap((m) => m.drift).filter((d) => d.status === "Drifting").length;
     return {
       total: models.length,
       healthy,
       degraded,
-      avgLatency,
       driftingFeatures,
     };
   }, [models]);
 
-  const handleTriggerRetrain = (modelId: string) => {
-    setRetrainingState((prev) => ({ ...prev, [modelId]: true }));
-    setToastMessage(`Triggered CI/CD retraining pipeline for ${modelId.toUpperCase()} model.`);
-
-    setTimeout(() => {
-      setRetrainingState((prev) => ({ ...prev, [modelId]: false }));
-      setToastMessage(`Model ${modelId.toUpperCase()} retraining completed successfully.`);
-      setTimeout(() => setToastMessage(null), 4000);
-    }, 3000);
-  };
+  // Drift is only known once the drift report exists (drift.json, read by the API). Until then,
+  // "0 Drifting" would claim a check that never ran.
+  const driftComputed = models.some((m) => m.drift.length > 0);
+  const scoredOn = models[0]?.lastTrained.slice(0, 10);
 
   const formatMetricValue = (metric: ModelMetric) => {
     switch (metric.format) {
@@ -90,13 +90,6 @@ function ModelMonitoringPage() {
 
   return (
     <div className="space-y-8 pb-12">
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-lg bg-card border border-primary/40 shadow-xl text-xs font-mono text-foreground animate-in fade-in slide-in-from-bottom-2">
-          <Sparkles className="h-4 w-4 text-primary animate-spin" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between border-b border-border/40 pb-6">
         <div>
           <div className="flex items-center gap-2 text-xs font-mono text-brand uppercase tracking-wider mb-1">
@@ -109,8 +102,8 @@ function ModelMonitoringPage() {
             Model Governance & Drift Monitoring
           </h1>
           <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
-            Real-time tracking of production model accuracy, inference latency, Population
-            Stability Index (PSI) drift, and prediction distributions across all ML pipelines.
+            Batch models scored on 2011-12-10: held-out test metrics, prediction distributions and
+            input drift (PSI) against the 2011-09-11 snapshot the production models last trained on.
           </p>
         </div>
 
@@ -127,7 +120,7 @@ function ModelMonitoringPage() {
           )}
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-secondary/50 border border-border text-xs font-mono text-muted-foreground">
             <Cpu className="h-3.5 w-3.5" />
-            <span>Fleet Avg: {fleetStats.avgLatency}ms</span>
+            <span>Scored {scoredOn ?? "--"}</span>
           </div>
         </div>
       </div>
@@ -152,33 +145,37 @@ function ModelMonitoringPage() {
             <AlertTriangle className="h-4 w-4 text-risk" />
           </div>
           <div className="mt-2 text-2xl font-bold font-mono text-risk">
-            {fleetStats.driftingFeatures} Drifting
+            {driftComputed ? `${fleetStats.driftingFeatures} Drifting` : "Not computed"}
           </div>
           <div className="mt-1 text-xs text-muted-foreground">
-            PSI &gt; 0.20 requires recalibration
+            {driftComputed
+              ? "Inputs with PSI ≥ 0.25 vs the training snapshot"
+              : "Drift report not generated yet"}
           </div>
         </div>
 
         <div className="rounded-lg border border-border/60 bg-card p-4">
           <div className="flex items-center justify-between text-xs text-muted-foreground font-mono uppercase">
-            <span>Inference Load</span>
+            <span>Predictions Stored</span>
             <Zap className="h-4 w-4 text-cyan" />
           </div>
           <div className="mt-2 text-2xl font-bold font-mono text-cyan">
-            {compactCurrency(
-              models.reduce((acc, m) => acc + m.predictionCount, 0),
-            ).replace("£", "")} calls
+            {compactNumber(models.reduce((acc, m) => acc + m.predictionCount, 0))}
           </div>
-          <div className="mt-1 text-xs text-muted-foreground">Last 30-day inference volume</div>
+          <div className="mt-1 text-xs text-muted-foreground">
+            Batch outputs across {models.length} models (not live calls)
+          </div>
         </div>
 
         <div className="rounded-lg border border-border/60 bg-card p-4">
           <div className="flex items-center justify-between text-xs text-muted-foreground font-mono uppercase">
-            <span>Observability Cycle</span>
+            <span>Refresh</span>
             <Clock className="h-4 w-4 text-brand" />
           </div>
-          <div className="mt-2 text-2xl font-bold font-mono text-brand">24h Cadence</div>
-          <div className="mt-1 text-xs text-muted-foreground">Continuous daily drift eval</div>
+          <div className="mt-2 text-2xl font-bold font-mono text-brand">On demand</div>
+          <div className="mt-1 text-xs text-muted-foreground">
+            Nothing runs on a schedule; rerun the batch job
+          </div>
         </div>
       </div>
 
@@ -218,7 +215,8 @@ function ModelMonitoringPage() {
                   {m.name}
                 </div>
                 <div className="text-[11px] font-mono text-muted-foreground mt-1 truncate">
-                  {m.inferenceLatencyMs}ms • {compactCurrency(m.predictionCount).replace("£", "")} inf
+                  {m.inferenceLatencyMs > 0 ? `${m.inferenceLatencyMs.toFixed(2)} ms/row • ` : ""}
+                  {compactNumber(m.predictionCount)} predictions
                 </div>
               </button>
             );
@@ -247,32 +245,20 @@ function ModelMonitoringPage() {
               </div>
               <p className="text-xs font-mono text-muted-foreground">
                 Algorithm: <span className="text-foreground">{activeModel.algorithm}</span> •
-                Trained: <span className="text-foreground">{activeModel.lastTrained}</span> • Latency:{" "}
-                <span className="text-foreground">{activeModel.inferenceLatencyMs}ms (p95)</span>
+                Trained:{" "}
+                <span className="text-foreground">{activeModel.lastTrained.slice(0, 10)}</span> •
+                Batch scoring:{" "}
+                <span className="text-foreground">
+                  {activeModel.inferenceLatencyMs.toFixed(2)} ms per row
+                </span>
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
-              <button
-                disabled={retrainingState[activeModel.id]}
-                onClick={() => handleTriggerRetrain(activeModel.id)}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs font-mono transition-colors cursor-pointer ${
-                  retrainingState[activeModel.id]
-                    ? "bg-secondary text-muted-foreground cursor-not-allowed"
-                    : "bg-primary text-primary-foreground hover:bg-primary/90"
-                }`}
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${
-                    retrainingState[activeModel.id] ? "animate-spin" : ""
-                  }`}
-                />
-                <span>
-                  {retrainingState[activeModel.id]
-                    ? "Retraining In Progress..."
-                    : "Trigger Retraining"}
-                </span>
-              </button>
+            <div className="text-xs font-mono text-muted-foreground">
+              <div className="mb-1">Retrain + rescore (offline):</div>
+              <code className="px-2 py-1 rounded bg-secondary border border-border text-foreground">
+                {RETRAIN_CMD}
+              </code>
             </div>
           </div>
 
@@ -307,10 +293,12 @@ function ModelMonitoringPage() {
                 <div className="flex items-center gap-2">
                   <TrendingUp className="h-4 w-4 text-brand" />
                   <h3 className="text-sm font-semibold text-foreground">
-                    Historical Performance Trajectory
+                    Validation vs Held-out Test
                   </h3>
                 </div>
-                <span className="text-xs font-mono text-muted-foreground">Last 6 Evaluation Cycles</span>
+                <span className="text-xs font-mono text-muted-foreground">
+                  {TREND_METRIC[activeModel.id] ?? "Primary metric"}
+                </span>
               </div>
 
               <div className="h-48 w-full">
@@ -342,9 +330,9 @@ function ModelMonitoringPage() {
                         const d = payload[0].payload;
                         return (
                           <div className="bg-popover border border-border p-2 rounded shadow-md text-xs font-mono">
-                            <div className="text-muted-foreground">Cycle: {d.period}</div>
+                            <div className="text-muted-foreground">{d.period}</div>
                             <div className="text-foreground font-bold mt-0.5">
-                              Metric Value: {d.value}
+                              {d.value.toFixed(3)}
                             </div>
                           </div>
                         );
@@ -363,8 +351,10 @@ function ModelMonitoringPage() {
               </div>
 
               <div className="text-xs font-mono text-muted-foreground pt-2 border-t border-border/40 flex justify-between">
-                <span>Start: {activeModel.performanceTrend[0]?.value}</span>
-                <span>Current: {activeModel.performanceTrend.slice(-1)[0]?.value}</span>
+                <span>Validation: {activeModel.performanceTrend[0]?.value.toFixed(3) ?? "--"}</span>
+                <span>
+                  Test: {activeModel.performanceTrend.slice(-1)[0]?.value.toFixed(3) ?? "--"}
+                </span>
               </div>
             </div>
 
@@ -415,7 +405,8 @@ function ModelMonitoringPage() {
               </div>
 
               <div className="text-xs font-mono text-muted-foreground pt-2 border-t border-border/40">
-                Balanced distribution aligns with expected prior probability.
+                {number(activeModel.predictionDistribution.reduce((a, b) => a + b.count, 0))}{" "}
+                predictions by bucket, scoring snapshot 2011-12-10.
               </div>
             </div>
           </div>
@@ -427,8 +418,8 @@ function ModelMonitoringPage() {
                   Feature Drift & Population Stability Index (PSI)
                 </h3>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Comparison of training baseline feature distributions against 30-day live
-                  inference inputs.
+                  Model inputs on the 2011-12-10 scoring snapshot vs the 2011-09-11 snapshot the
+                  production model last trained on (same decile bins).
                 </p>
               </div>
 
@@ -440,7 +431,7 @@ function ModelMonitoringPage() {
                   <span className="h-2 w-2 rounded-full bg-amber" /> 0.10–0.25 Watch
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-risk">
-                  <span className="h-2 w-2 rounded-full bg-risk" /> &gt;0.25 Drifting
+                  <span className="h-2 w-2 rounded-full bg-risk" /> ≥0.25 Drifting
                 </span>
               </div>
             </div>
@@ -457,6 +448,16 @@ function ModelMonitoringPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/30">
+                  {activeModel.drift.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="py-6 px-4 text-center text-muted-foreground font-sans"
+                      >
+                        No drift report for this model yet.
+                      </td>
+                    </tr>
+                  )}
                   {activeModel.drift.map((driftItem, idx) => {
                     const isDrifting = driftItem.status === "Drifting";
                     const isWatch = driftItem.status === "Watch";
@@ -501,10 +502,10 @@ function ModelMonitoringPage() {
                         </td>
                         <td className="py-3 px-4 text-muted-foreground font-sans text-xs">
                           {isDrifting
-                            ? "Significant divergence from training distribution. Potential covariate shift."
+                            ? "Large shift vs the training snapshot (covariate shift)."
                             : isWatch
-                              ? "Moderate change in distribution tails. Continue observation."
-                              : "Feature distribution is strictly aligned with training baseline."}
+                              ? "Moderate shift; recheck at the next scoring run."
+                              : "Close to the training snapshot."}
                         </td>
                         <td className="py-3 px-4 text-right">
                           <span
@@ -517,10 +518,10 @@ function ModelMonitoringPage() {
                             }`}
                           >
                             {isDrifting
-                              ? "Trigger Retraining"
+                              ? "Check performance, consider retraining"
                               : isWatch
-                                ? "Monitor 48h"
-                                : "No Action"}
+                                ? "Recheck next run"
+                                : "None"}
                           </span>
                         </td>
                       </tr>

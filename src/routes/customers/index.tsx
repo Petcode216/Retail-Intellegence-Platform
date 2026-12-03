@@ -84,10 +84,9 @@ function CustomersListPage() {
   };
 
   const highRiskCount = customers.filter((c) => c.riskLevel === "High").length;
-  const avgMonetary = customers.length
-    ? customers.reduce((a, c) => a + c.monetary, 0) / customers.length
+  const avgPredicted90d = customers.length
+    ? customers.reduce((a, c) => a + c.predictedValue90d, 0) / customers.length
     : 0;
-  const totalPredictedCLV = customers.reduce((a, c) => a + c.predictedValue90d, 0);
 
   return (
     <div className="space-y-6 pb-12">
@@ -109,7 +108,12 @@ function CustomersListPage() {
         {/* Telemetry Stat Pills */}
         <div className="flex flex-wrap gap-2 text-xs font-mono">
           <div className="rounded-lg border border-line bg-panel px-3 py-1.5">
-            <span className="text-dim">MATCHES: </span>
+            <span
+              className="text-dim"
+              title="One page of up to 200 customers, highest predicted 90-day value first"
+            >
+              SHOWN:{" "}
+            </span>
             <span className="text-foreground font-bold">{customers.length}</span>
           </div>
           <div className="rounded-lg border border-line bg-panel px-3 py-1.5">
@@ -117,8 +121,8 @@ function CustomersListPage() {
             <span className="text-risk font-bold">{highRiskCount}</span>
           </div>
           <div className="rounded-lg border border-line bg-panel px-3 py-1.5">
-            <span className="text-dim">AVG CLV: </span>
-            <span className="text-brand font-bold">{currency(avgMonetary)}</span>
+            <span className="text-dim">AVG 90-D VALUE: </span>
+            <span className="text-brand font-bold">{currency(avgPredicted90d)}</span>
           </div>
         </div>
       </div>

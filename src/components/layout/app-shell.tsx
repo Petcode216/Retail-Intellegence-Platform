@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { USING_MOCK_DATA } from "../../lib/api";
+
 interface NavItem {
   name: string;
   href: string;
@@ -151,11 +153,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-brand"></span>
               </span>
               <span className="font-mono text-[11px] font-medium text-foreground tracking-tight">
-                MOCK SERVICE
+                {USING_MOCK_DATA ? "MOCK DATA" : "LIVE API"}
               </span>
             </div>
             <span className="rounded bg-card px-1.5 py-0.5 font-mono text-[10px] text-brand border border-brand/20">
-              LIVE 2.1ms
+              {USING_MOCK_DATA ? "NO BACKEND" : "FASTAPI"}
             </span>
           </div>
           <div className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground font-mono">

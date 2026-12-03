@@ -22,7 +22,7 @@ import {
   ZAxis,
 } from "recharts";
 
-import { currency, number, percent } from "../lib/format";
+import { compactCurrency, currency, number, percent } from "../lib/format";
 import { qk } from "../lib/queries";
 import type { SegmentName } from "../lib/types";
 
@@ -104,7 +104,7 @@ function SegmentationPage() {
             Customer Segmentation
           </h1>
           <p className="mt-1 text-xs text-muted-foreground font-mono">
-            Unsupervised clustering grouping buyers by Recency, Frequency, and Monetary spend
+            K-Means (k = 4) on recency, purchase days, spend, order value, product range and tenure
           </p>
         </div>
 
@@ -226,8 +226,7 @@ function SegmentationPage() {
                   type="number"
                   dataKey="monetary"
                   name="Spend"
-                  unit="£"
-                  tickFormatter={(val) => `£${val}`}
+                  tickFormatter={(val: number) => compactCurrency(val)}
                   stroke="var(--dim)"
                   tick={{ fontSize: 11, fontFamily: "var(--font-mono)" }}
                 />

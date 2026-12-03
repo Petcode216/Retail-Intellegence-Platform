@@ -286,17 +286,13 @@ function OverviewPage() {
               <span className="text-dim font-mono text-xs">// {timeRange.toUpperCase()}</span>
             </div>
             <h2 className="font-display text-lg font-semibold text-foreground">
-              Revenue & Order Volume Trajectory
+              Daily Revenue
             </h2>
           </div>
           <div className="flex items-center gap-4 text-xs font-mono">
             <div className="flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-brand" />
               <span className="text-muted-foreground">Daily Revenue (£)</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-cyan opacity-80" />
-              <span className="text-muted-foreground">Orders Count</span>
             </div>
           </div>
         </div>
@@ -322,14 +318,6 @@ function OverviewPage() {
                 <YAxis
                   yAxisId="left"
                   tickFormatter={(val) => `£${(val / 1000).toFixed(0)}k`}
-                  stroke="var(--dim)"
-                  tick={{ fontSize: 11, fontFamily: "var(--font-mono)" }}
-                  axisLine={{ stroke: "var(--line)" }}
-                />
-                <YAxis
-                  yAxisId="right"
-                  orientation="right"
-                  tickFormatter={(val) => `${val}`}
                   stroke="var(--dim)"
                   tick={{ fontSize: 11, fontFamily: "var(--font-mono)" }}
                   axisLine={{ stroke: "var(--line)" }}
