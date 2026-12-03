@@ -72,9 +72,17 @@ def logreg_contributions(pipe, X: pd.DataFrame) -> pd.DataFrame:
 # Correlated features share credit unpredictably in a linear model (recency_days vs
 # recency_ratio, gap_mean vs gap_median carry opposite-sign coefficients). Summing the
 # contributions within a concept cancels that and gives explanations a person can read (D28).
+#
+# Recency and buying rhythm are ONE group (D33, amends D28). recency_ratio is DEFINED as
+# recency_days / gap_median (ml/features/snapshot.py), so in log space it is
+# log(recency) - log(gap): half recency, half rhythm. Fitted together, the model put the positive
+# recency effect on recency_ratio (+0.45) and a NEGATIVE coefficient on recency_days (-0.29).
+# With recency and rhythm in separate groups, the ratio's gap half could not cancel against the
+# gap features, and 60% of customers who bought within 7 days were told "Recency" raised their
+# risk (e.g. customer 14646, ordered 2 days ago, churn 0.4%). Merged: 16%, and those are slow buyers
+# whose long usual gap is the real signal. A derived feature must share a group with its inputs.
 FACTOR_GROUPS = {
-    "Recency": ["recency_days", "recency_ratio"],
-    "Buying rhythm": ["gap_mean", "gap_median", "gap_std", "is_one_time_buyer"],
+    "Recency & rhythm": ["recency_days", "recency_ratio", "gap_mean", "gap_median", "gap_std", "is_one_time_buyer"],
     "Recent activity": ["n_invoices_90d", "purchase_days_per_30d"],
     "Spend level": ["spend_90d", "spend_prev_90d", "spend_per_30d", "aov", "avg_lines_per_invoice", "median_unit_price"],
     "Spend trend": ["spend_trend"],
@@ -85,14 +93,19 @@ FACTOR_GROUPS = {
 
 def factor_note(group: str, r: pd.Series) -> str:
     """One human-readable line of evidence per factor, from the customer's raw values."""
-    if group == "Recency":
-        return f"{r.recency_days:.0f} days since last purchase ({r.recency_ratio:.1f}x their usual gap)"
-    if group == "Buying rhythm":
-        return "Only one purchase so far" if r.is_one_time_buyer else f"Orders every ~{r.gap_median:.0f} days (spread ±{r.gap_std:.0f})"
+    if group == "Recency & rhythm":
+        # State both halves of the group, so the reader sees WHY it pushes risk up: either the
+        # customer is overdue against their own rhythm, or the rhythm itself is slow/one-off.
+        if r.is_one_time_buyer:
+            return f"Only one purchase so far, {r.recency_days:.0f} days ago"
+        return f"Last order {r.recency_days:.0f} days ago; usually orders every ~{r.gap_median:.0f} days"
     if group == "Recent activity":
         return f"{r.n_invoices_90d:.0f} orders in the last 90 days"
     if group == "Spend level":
-        return f"£{r.spend_per_30d:,.0f} per month, average order £{r.aov:,.0f}"
+        # Typical item price included: a high median_unit_price (one-off big-ticket buys) is often
+        # what drives this group up, and without it the note would not explain the push.
+        return (f"£{r.spend_per_30d:,.0f} per month, average order £{r.aov:,.0f}, "
+                f"typical item £{r.median_unit_price:,.2f}")
     if group == "Spend trend":
         return f"Last 90 days £{r.spend_90d:,.0f} vs £{r.spend_prev_90d:,.0f} the 90 days before"
     if group == "Returns":

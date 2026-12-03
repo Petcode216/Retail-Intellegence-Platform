@@ -21,6 +21,7 @@ import type {
   Product,
   ProductDetail,
   ProductRecommendation,
+  RecommendationPrediction,
   RiskDistribution,
   SalesPoint,
   SimulationOverrides,
@@ -98,7 +99,7 @@ const mockApi = {
 
   getClvPredictions: (): Promise<ClvPrediction[]> => resolve(mock.clvPredictions),
 
-  getRecommendationPredictions: (): Promise<ProductRecommendation[]> =>
+  getRecommendationPredictions: (): Promise<RecommendationPrediction[]> =>
     resolve(mock.recommendationPredictions),
 
   getModels: (): Promise<MLModel[]> => resolve(mock.models),

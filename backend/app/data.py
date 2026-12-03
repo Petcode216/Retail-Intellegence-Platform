@@ -155,7 +155,12 @@ class Store:
         return sorted(self.t["customers"]["country"].dropna().unique().tolist())
 
     def risk_distribution(self) -> list[dict]:
-        return self.meta["risk_distribution"]
+        """Risk bands from the batch metadata + lifetime spend per band, summed over ALL scored
+        customers here on the server (the UI only holds one page of customers, so a client-side
+        sum undercounted: it showed £0 at high risk because the first page had no High rows)."""
+        spend = self.t["customers"].groupby("risk_level")["monetary"].sum()
+        return [{**band, "lifetime_spend": float(spend.get(band["level"], 0.0))}
+                for band in self.meta["risk_distribution"]]
 
     def insights(self) -> list[dict]:
         return self.meta["insights"]
@@ -209,7 +214,7 @@ class Store:
             "orders": [{"invoice_no": o.InvoiceNo, "date": _date(o.date), "items": int(o.items), "amount": o.amount,
                         "top_product": o.top_product or ""} for o in orders.itertuples()],
             "behavior": [f"{r.frequency} orders since {_date(r.first_purchase)}, average £{r.avg_order_value:,.0f} per order",
-                         f"{r.total_products} distinct products bought" + (f"; most frequent top item: {top.iloc[0]}" if len(top) else ""),
+                         f"{r.total_products} distinct product{'s' if r.total_products != 1 else ''} bought" + (f"; most frequent top item: {top.iloc[0]}" if len(top) else ""),
                          f"Segment {r.segment}; predicted £{r.predicted_value_90d:,.0f} in the next 90 days"],
             "risk_factors": [{"label": f.factor, "weight": f.weight, "note": f.note} for f in factors.itertuples()],
             "recommendations": [{"customer_id": cid, "product_id": x.StockCode, "product_description": x.description or "",
@@ -321,20 +326,30 @@ class Store:
                 "drivers": drivers, "extrapolated": bool(extrapolated)}
 
     # --- Predictions + models ------------------------------------------------------------
+    # Each prediction row carries the customer context its table shows (segment, country,
+    # recency, lifetime spend). Before, the UI looked these up in the paginated /customers list
+    # and most rows fell outside that page ("Unknown", "—"). Same source table, so no join drift.
     def churn_predictions(self, limit: int) -> list[dict]:
         c = self.t["customers"].sort_values("churn_probability", ascending=False).head(limit)
         return [{"customer_id": str(r.CustomerID), "churn_probability": r.churn_probability, "risk_level": r.risk_level,
-                 "predicted_at": self.meta["generated_at"]} for r in c.itertuples()]
+                 "predicted_at": self.meta["generated_at"], "segment": r.segment, "country": r.country,
+                 "recency_days": int(r.recency_days), "monetary": float(r.monetary)} for r in c.itertuples()]
 
     def clv_predictions(self, limit: int) -> list[dict]:
         c = self.t["customers"].sort_values("predicted_value_90d", ascending=False).head(limit)
-        return [{"customer_id": str(r.CustomerID), "predicted_value": r.predicted_value_90d, "horizon_days": 90}
+        return [{"customer_id": str(r.CustomerID), "predicted_value": r.predicted_value_90d, "horizon_days": 90,
+                 "segment": r.segment, "country": r.country, "monetary": float(r.monetary)}
                 for r in c.itertuples()]
 
     def recommendation_predictions(self, limit: int) -> list[dict]:
         top1 = self.t["recommendations"].query("rank == 1").sort_values("score", ascending=False).head(limit)
-        return [{"customer_id": str(r.CustomerID), "product_id": r.StockCode, "product_description": r.description or "",
-                 "score": r.score} for r in top1.itertuples()]
+        # Segment per customer via an index lookup (a dict built once per call, ~4k entries).
+        seg = dict(zip(self.t["customers"]["CustomerID"], self.t["customers"]["segment"]))
+        # `x if isinstance(x, str) else ""`, not `x or ""`: a missing description is NaN, and NaN is
+        # truthy in Python, so `NaN or ""` would return NaN and fail the str field in the schema.
+        return [{"customer_id": str(r.CustomerID), "product_id": r.StockCode,
+                 "product_description": r.description if isinstance(r.description, str) else "",
+                 "score": r.score, "segment": seg[r.CustomerID]} for r in top1.itertuples()]
 
     def models(self) -> list[dict]:
         fmt = {"roc_auc": "ratio", "brier": "ratio", "ece": "ratio", "mae": "currency", "spearman": "ratio",

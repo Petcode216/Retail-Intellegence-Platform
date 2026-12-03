@@ -1,6 +1,6 @@
 # Retail Intelligence Platform — Roadmap
 
-**Status:** 🚧 In development · **Last updated:** 2026-12-02 · **Branch:** `ml-platform`
+**Status:** 🚧 In development · **Last updated:** 2026-12-04 · **Branch:** `ml-platform`
 
 Public summary of where the project stands. Detailed working state lives in `.claude/progress.md`, design reasons in `.claude/decisions.md`.
 
@@ -16,8 +16,8 @@ Public summary of where the project stands. Detailed working state lives in `.cl
 | M7 | Product recommendations | ✅ 2026-12-02 | [`reports/recommendation.md`](reports/recommendation.md): buy-again hits 88% of customers; item-CF doubles popularity for discovery |
 | M8 | Sales forecasting (7 / 30 days) | ✅ 2026-12-02 | [`reports/forecasting.md`](reports/forecasting.md): ARIMAX, daily WAPE 32% vs 41% seasonal naive |
 | M9 | System evaluation + batch scoring | ✅ 2026-12-02 | [`reports/system_eval.md`](reports/system_eval.md): all 5 pre-registered test criteria pass; `python -m ml.scoring.batch` scores 4,324 customers in ~6 s |
-| M10 | Deploy | ⏭ next | Local FastAPI + Docker (D21) |
-| M11 | Monitoring | | Approach decided after M9 |
+| M10 | Deploy (local) | ✅ 2026-12-03 | FastAPI + Docker serving batch predictions to the dashboard; p95 < 16 ms on 16/18 routes; real-model what-if simulators; cloud runbooks in [`docs/deploy.md`](docs/deploy.md) |
+| M11 | Monitoring | ⏭ next | Feature and score drift (PSI) vs the last training snapshot; retraining trigger |
 | M12 | Final report | | |
 
 ## Reproduce

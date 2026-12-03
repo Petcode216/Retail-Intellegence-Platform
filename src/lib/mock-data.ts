@@ -18,6 +18,7 @@ import type {
   Product,
   ProductDetail,
   ProductRecommendation,
+  RecommendationPrediction,
   RiskDistribution,
   RiskLevel,
   SalesPoint,
@@ -480,7 +481,14 @@ export const revenueByCountry: CountryRevenue[] = COUNTRIES.map((c) => ({
 export const riskDistribution: RiskDistribution[] = (["Low", "Medium", "High"] as RiskLevel[]).map(
   (level) => {
     const count = customers.filter((c) => c.riskLevel === level).length;
-    return { level, count, share: round2(count / customers.length) };
+    const inBand = customers.filter((c) => c.riskLevel === level);
+    // lifetimeSpend mirrors the API: summed over every customer in the band.
+    return {
+      level,
+      count,
+      share: round2(count / customers.length),
+      lifetimeSpend: round2(inBand.reduce((acc, c) => acc + c.monetary, 0)),
+    };
   },
 );
 
@@ -528,14 +536,25 @@ export const churnPredictions: ChurnPrediction[] = [...customers]
     churnProbability: c.churnProbability,
     riskLevel: c.riskLevel,
     predictedAt: isoDay(0),
+    segment: c.segment,
+    country: c.country,
+    recencyDays: c.recencyDays,
+    monetary: c.monetary,
   }));
 
 export const clvPredictions: ClvPrediction[] = [...customers]
   .sort((a, b) => b.predictedValue90d - a.predictedValue90d)
   .slice(0, 40)
-  .map((c) => ({ customerId: c.id, predictedValue: c.predictedValue90d, horizonDays: 90 }));
+  .map((c) => ({
+    customerId: c.id,
+    predictedValue: c.predictedValue90d,
+    horizonDays: 90,
+    segment: c.segment,
+    country: c.country,
+    monetary: c.monetary,
+  }));
 
-export const recommendationPredictions: ProductRecommendation[] = customers
+export const recommendationPredictions: RecommendationPrediction[] = customers
   .slice(0, 40)
   .map((c, i) => {
     const p = products[(i * 3) % products.length]!;
@@ -544,6 +563,7 @@ export const recommendationPredictions: ProductRecommendation[] = customers
       productId: p.id,
       productDescription: p.description,
       score: round2(0.55 + ((i * 7) % 40) / 100),
+      segment: c.segment,
     };
   });
 

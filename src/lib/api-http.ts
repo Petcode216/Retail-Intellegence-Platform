@@ -23,6 +23,7 @@ import type {
   Product,
   ProductDetail,
   ProductRecommendation,
+  RecommendationPrediction,
   RiskDistribution,
   SalesPoint,
   SimulationOverrides,
@@ -77,7 +78,8 @@ export const httpApi = {
   getProduct: (id: string): Promise<ProductDetail | null> => getOrNull(`/products/${encodeURIComponent(id)}`),
   getChurnPredictions: (): Promise<ChurnPrediction[]> => get("/predictions/churn"),
   getClvPredictions: (): Promise<ClvPrediction[]> => get("/predictions/clv"),
-  getRecommendationPredictions: (): Promise<ProductRecommendation[]> => get("/predictions/recommendations"),
+  getRecommendationPredictions: (): Promise<RecommendationPrediction[]> =>
+    get("/predictions/recommendations"),
   getModels: (): Promise<MLModel[]> => get("/models"),
   getCountries: (): Promise<string[]> => get("/countries"),
   // Query keys are the model's feature names (snake_case), e.g. ?recency_days=120&spend_90d=0.

@@ -109,24 +109,45 @@ export interface Forecast {
   points: ForecastPoint[];
 }
 
+/**
+ * Prediction rows carry the customer context their tables show. The Predictions page used to
+ * look it up in the paginated customer list (200 rows), so rows outside that page rendered
+ * "Unknown" / "—". Mirrors backend/app/schemas.py (contract test: tests/test_api.py).
+ */
 export interface ChurnPrediction {
   customerId: string;
   churnProbability: number;
   riskLevel: RiskLevel;
   predictedAt: string;
+  segment: SegmentName;
+  country: string;
+  recencyDays: number;
+  /** Lifetime spend (£). */
+  monetary: number;
 }
 
 export interface ClvPrediction {
   customerId: string;
   predictedValue: number;
   horizonDays: number;
+  segment: SegmentName;
+  country: string;
+  /** Lifetime spend (£). */
+  monetary: number;
 }
 
 export interface ProductRecommendation {
   customerId: string;
   productId: string;
   productDescription: string;
+  /** Item-CF score: sum of cosine similarities to the customer's past items. Unbounded (often > 1),
+   *  so it is NOT a probability or a "% match"; compare it only within one customer's list. */
   score: number;
+}
+
+/** A row of /predictions/recommendations: the customer's top pick plus their segment. */
+export interface RecommendationPrediction extends ProductRecommendation {
+  segment: SegmentName;
 }
 
 export interface ModelMetric {
@@ -174,6 +195,8 @@ export interface RiskDistribution {
   level: RiskLevel;
   count: number;
   share: number;
+  /** Lifetime spend (£) of ALL customers in the band, summed by the API (not from a UI page). */
+  lifetimeSpend: number;
 }
 
 export interface BusinessInsight {

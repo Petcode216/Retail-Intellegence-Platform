@@ -80,7 +80,14 @@ class ProductRecommendation(CamelModel):
     customer_id: str
     product_id: str
     product_description: str
-    score: float
+    score: float  # item-CF score = sum of cosine similarities to the customer's items (NOT a probability; can exceed 1)
+
+
+class RecommendationPrediction(ProductRecommendation):
+    """A /predictions/recommendations row: the recommendation plus the customer's segment.
+    Why the extra field: the Predictions table used to look the segment up in the paginated
+    /customers list (200 rows), so most rows showed "Unknown". The row now carries it."""
+    segment: SegmentName
 
 
 class CustomerDetail(Customer):
@@ -167,12 +174,23 @@ class ChurnPrediction(CamelModel):
     churn_probability: float
     risk_level: RiskLevel
     predicted_at: str
+    # Customer context the Predictions table displays. Previously the UI joined these rows
+    # (top 500 by churn) against /customers (first 200 by predicted value): a client-side join
+    # across two differently-paged lists, so most rows showed "Unknown" / "—" and the
+    # "revenue at high risk" card summed to £0. Sending the context with the row removes the join.
+    segment: SegmentName
+    country: str
+    recency_days: int
+    monetary: float  # lifetime spend (£)
 
 
 class ClvPrediction(CamelModel):
     customer_id: str
     predicted_value: float
     horizon_days: int
+    segment: SegmentName  # same reason as ChurnPrediction: no client-side join needed
+    country: str
+    monetary: float
 
 
 class ModelMetric(CamelModel):
@@ -235,6 +253,9 @@ class RiskDistribution(CamelModel):
     level: RiskLevel
     count: int
     share: float
+    # Sum of lifetime spend (£) of ALL customers in this band. An aggregate belongs on the
+    # server: the UI only ever holds a page of customers, so summing there undercounts.
+    lifetime_spend: float
 
 
 class BusinessInsight(CamelModel):

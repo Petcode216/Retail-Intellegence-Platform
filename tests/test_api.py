@@ -124,7 +124,7 @@ def test_every_endpoint_matches_the_typescript_contract(client):
         (get(f"/customers/{cid}")["recommendations"][0], "ProductRecommendation"),
         (get("/products")[0], "Product"), (get("/products/85123A"), "ProductDetail"),
         (get("/predictions/churn", limit=1)[0], "ChurnPrediction"), (get("/predictions/clv", limit=1)[0], "ClvPrediction"),
-        (get("/predictions/recommendations", limit=1)[0], "ProductRecommendation"),
+        (get("/predictions/recommendations", limit=1)[0], "RecommendationPrediction"),
         (get("/models")[0], "MLModel"), (get("/models")[0]["metrics"][0], "ModelMetric"),
         (get("/simulate"), "SimulationResult"), (get("/simulate")["drivers"][0], "SimulationDriver"),
     ]
@@ -200,3 +200,30 @@ def test_products_catalog_is_complete_and_popularity_is_a_share(client):
     assert all(0 <= r["popularity"] <= 1 for r in rows)  # the UI renders it with percent()
     top30 = client.get("/api/v1/products", params={"days": 30, "limit": 5}).json()
     assert [r["revenue"] for r in top30] == sorted((r["revenue"] for r in top30), reverse=True)
+
+
+# --- Prediction rows carry their own customer context (dashboard bug, 2026-12-04) ------------
+def test_prediction_rows_carry_customer_context_and_risk_spend_covers_everyone(client):
+    """Regression: the Predictions page joined the top-500 prediction lists against the first
+    200 customers, so most rows showed segment "Unknown" and "revenue at high risk" summed to £0.
+    Now each row carries its context, and the band totals are computed over ALL customers."""
+    import pandas as pd
+    cust = pd.read_parquet(PRED.parent / "customers.parquet")
+    by_id = cust.set_index(cust["CustomerID"].astype(str))
+
+    churn = client.get("/api/v1/predictions/churn", params={"limit": 5000}).json()
+    assert len(churn) == len(cust)  # every scored customer, none dropped by the join
+    for r in churn[:50]:  # context must be the customer's own values, not defaults
+        row = by_id.loc[r["customerId"]]
+        assert (r["segment"], r["recencyDays"]) == (row["segment"], row["recency_days"])
+        assert r["monetary"] == pytest.approx(row["monetary"])
+
+    clv = client.get("/api/v1/predictions/clv", params={"limit": 50}).json()
+    assert all(r["segment"] == by_id.loc[r["customerId"], "segment"] for r in clv)
+    recs = client.get("/api/v1/predictions/recommendations", params={"limit": 50}).json()
+    assert all(r["segment"] == by_id.loc[r["customerId"], "segment"] for r in recs)
+
+    bands = {b["level"]: b for b in client.get("/api/v1/risk-distribution").json()}
+    high = cust.loc[cust["risk_level"] == "High", "monetary"].sum()
+    assert high > 0 and bands["High"]["lifetimeSpend"] == pytest.approx(high)
+    assert sum(b["lifetimeSpend"] for b in bands.values()) == pytest.approx(cust["monetary"].sum())

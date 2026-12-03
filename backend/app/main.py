@@ -165,7 +165,9 @@ def clv_predictions(limit: int = Query(500, ge=1, le=5000)):
     return store().clv_predictions(limit)
 
 
-@app.get(f"{API}/predictions/recommendations", response_model=list[s.ProductRecommendation])
+# response_model is also an output FILTER: with ProductRecommendation here, FastAPI would drop
+# the `segment` key that data.py adds. RecommendationPrediction = ProductRecommendation + segment.
+@app.get(f"{API}/predictions/recommendations", response_model=list[s.RecommendationPrediction])
 def recommendation_predictions(limit: int = Query(500, ge=1, le=5000)):
     return store().recommendation_predictions(limit)
 
