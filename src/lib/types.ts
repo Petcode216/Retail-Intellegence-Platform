@@ -130,6 +130,8 @@ export interface ProductRecommendation {
 }
 
 export interface ModelMetric {
+  /** Stable id from the API (e.g. "test_roc_auc"); look metrics up by this, not by label. */
+  key?: string;
   label: string;
   value: number;
   format: "ratio" | "currency" | "percent" | "number";
@@ -184,4 +186,37 @@ export interface CustomerFilters {
   segment?: SegmentName | "All";
   risk?: RiskLevel | "All";
   country?: string | "All";
+}
+
+/**
+ * What-if simulator (D31). The backend re-scores ONE real customer with the production churn
+ * and CLV models after some inputs are moved; inputs not moved keep that customer's values.
+ * Mirrors backend/app/schemas.py SimulationResult (checked by tests/test_api.py).
+ */
+export type SimDriverKey = "recency_days" | "n_invoices_90d" | "spend_90d" | "aov";
+
+/** Moved inputs only: omitted keys fall back to the customer's own value. */
+export type SimulationOverrides = Partial<Record<SimDriverKey, number>>;
+
+export interface SimulationDriver {
+  key: SimDriverKey;
+  label: string;
+  value: number;
+  baselineValue: number;
+  min: number;
+  max: number;
+  step: number;
+}
+
+export interface SimulationResult {
+  customerId: string;
+  segment: SegmentName;
+  churnProbability: number;
+  riskLevel: RiskLevel;
+  predictedValue90d: number;
+  baselineChurnProbability: number;
+  baselinePredictedValue90d: number;
+  drivers: SimulationDriver[];
+  /** True when a moved input is outside the 1st-99th percentile the model trained on. */
+  extrapolated: boolean;
 }

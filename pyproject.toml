@@ -28,6 +28,10 @@ build-backend = "uv_build"
 # The importable package is `ml/` at the repo root (not the default src/<name>/ layout,
 # because src/ belongs to the React frontend). `uv sync` installs it in editable mode, so
 # `import ml.pipeline...` works from anywhere: tests, notebooks, `python -m`.
+[tool.uv]
+# `uv sync` / `uv run` install the API group too (tests import FastAPI).
+default-groups = ["dev", "api"]
+
 [tool.uv.build-backend]
 module-name = "ml"
 module-root = ""
@@ -36,7 +40,15 @@ module-root = ""
 testpaths = ["tests"]
 
 [dependency-groups]
+api = [
+    "fastapi>=0.165.0",
+    "lightgbm>=4.7.0",
+    "pandas>=3.0.6",
+    "pyarrow>=25.0.1",
+    "uvicorn>=0.55.0",
+]
 dev = [
+    "httpx>=0.29.0",
     "nbconvert>=7.17.2",
     "pytest>=9.2.0",
 ]

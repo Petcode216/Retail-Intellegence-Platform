@@ -30,6 +30,7 @@ from ml.churn import train as churn
 from ml.clv import train as clv
 from ml.features.snapshot import FEATURES, history_at
 from ml.forecasting import train as fc
+from ml.pipeline.categories import categorize_series, coverage as category_coverage
 from ml.recommendation import train as rec
 from ml.segmentation import train as seg
 from ml.tracking import file_hash, git_commit
@@ -121,6 +122,52 @@ def top_risk_factors(contrib: pd.DataFrame, raw: pd.DataFrame, ids: pd.Series, n
     long["note"] = [factor_note(g, raw_by_id.loc[c]) for c, g in zip(long["CustomerID"], long["factor"])]
     long["weight"] = long["weight"].round(4)
     return long[["CustomerID", "rank", "factor", "weight", "note"]].reset_index(drop=True)
+
+
+def export_logreg(pipe, features: list[str]) -> dict:
+    """Flatten the fitted churn Pipeline(prep -> scale -> clf) into plain numbers (D31).
+
+    A logistic regression is just arithmetic once fitted:
+        z = intercept + sum_f coef_f * (g_f(x_f) - mean_f) / scale_f,   p = 1 / (1 + e^-z)
+    where g_f is log1p for skewed features and identity otherwise. Exporting these numbers lets
+    the API score what-if inputs with NO scikit-learn at serving time, and the parity test
+    (tests/test_api.py) proves the arithmetic reproduces pipe.predict_proba exactly."""
+    # Names come out of the ColumnTransformer as "log__recency_days" / "pass__is_uk": the prefix
+    # says which transform the column went through, and the ORDER matches scaler/coef arrays.
+    names = [n.split("__", 1) for n in pipe[:-1].get_feature_names_out()]
+    scaler, clf = pipe.named_steps["scale"], pipe.named_steps["clf"]
+    terms = [{"feature": f, "log1p": kind == "log", "mean": float(m), "scale": float(s), "coef": float(c)}
+             for (kind, f), m, s, c in zip(names, scaler.mean_, scaler.scale_, clf.coef_[0])]
+    assert sorted(t["feature"] for t in terms) == sorted(features), "export lost or renamed a feature"
+    return {"intercept": float(clf.intercept_[0]), "terms": terms}
+
+
+# What-if simulator drivers (D31): the 4 inputs a person can move on the Predictions page.
+# They map to the Lovable sliders' ideas (recency / frequency / monetary / AOV) but use the
+# model's real window features. Everything else stays at the chosen customer's own values.
+SIM_DRIVERS = [
+    {"key": "recency_days", "label": "Days since last purchase", "step": 1},
+    {"key": "n_invoices_90d", "label": "Orders in the last 90 days", "step": 1},
+    {"key": "spend_90d", "label": "Spend in the last 90 days (£)", "step": 10},
+    {"key": "aov", "label": "Average order value (£)", "step": 5},
+]
+
+
+def simulator_spec(train: pd.DataFrame, score: pd.DataFrame, p_churn: np.ndarray) -> dict:
+    """Slider ranges + the default customer for the what-if simulator.
+
+    Ranges are the 1st-99th percentile of the TRAINING rows: inside them the model has seen
+    similar values; outside, it extrapolates (the API flags that). The default customer is a
+    repeat buyer whose churn probability is closest to the median, i.e. a typical starting point."""
+    drivers = []
+    for d in SIM_DRIVERS:
+        lo, hi = train[d["key"]].quantile([0.01, 0.99]).astype(float)
+        drivers.append({**d, "min": round(lo, 2), "max": round(hi, 2)})
+    repeat = score["n_invoices"].to_numpy() >= 2
+    p = np.where(repeat, p_churn, np.nan)
+    default_idx = int(np.nanargmin(np.abs(p - np.nanmedian(p))))
+    return {"drivers": drivers, "default_customer_id": str(score["CustomerID"].iloc[default_idx]),
+            "risk_band_edges": [RISK_BANDS[0][0], RISK_BANDS[1][0]]}
 
 
 def pct_change(now: float, before: float) -> float:
@@ -251,6 +298,11 @@ def run() -> dict:
     products["popularity"] = (100 * products["StockCode"].map(buyers_recent).fillna(0) / buyers_recent.max()).round(1)
     products["trend_pct"] = ((products["StockCode"].map(rev_recent).fillna(0) - products["StockCode"].map(rev_prev).fillna(0))
                              / products["StockCode"].map(rev_prev).replace(0, np.nan) * 100).round(1)
+    # Category from description keywords (D30): the data has none; coverage is logged, not assumed.
+    products["category"] = categorize_series(products["Description"])
+    cat_cov = category_coverage(products)
+    log.info("categories cover %.0f%% of products, %.0f%% of revenue",
+             100 * cat_cov["product_share"], 100 * cat_cov["revenue_share"])
     sales_m = sales.assign(month=sales["InvoiceDate"].dt.to_period("M").astype(str))
     product_monthly = sales_m.groupby(["StockCode", "month"]).agg(revenue=("TotalPrice", "sum"), quantity=("Quantity", "sum")).reset_index()
     S = rec_model.S.tocoo()
@@ -263,6 +315,12 @@ def run() -> dict:
                    .agg(revenue=("TotalPrice", "sum"), orders=("InvoiceNo", "nunique"), quantity=("Quantity", "sum"))
                    .rename_axis("date").reset_index())
     daily_sales["avg_order_value"] = daily_sales["revenue"] / daily_sales["orders"]
+    # Day-level product and country totals, so the API can answer "top products / countries in the
+    # last N days" for any N the dashboard asks (30/90/180) without the raw transactions.
+    day = sales["InvoiceDate"].dt.normalize().rename("date")
+    product_daily = (sales.groupby(["StockCode", day]).agg(revenue=("TotalPrice", "sum"), quantity=("Quantity", "sum"))
+                     .reset_index())
+    country_daily = sales.groupby(["Country", day])["TotalPrice"].sum().rename("revenue").reset_index()
     t = time.perf_counter()
     fsel = fc.load_selected()
     q = {k: tuple(v) for k, v in fsel["interval_log_ratio_q10_q90"].items()}
@@ -305,7 +363,10 @@ def run() -> dict:
          "metrics": {"test_roc_auc": se["churn"]["all"]["roc_auc"], "test_active_roc_auc": se["churn"]["active"]["roc_auc"],
                      "test_brier": se["churn"]["all"]["brier"], "test_ece": se["churn"]["all"]["ece"]},
          "trainedOnCutoffs": [str(t.date()) for t in churn.training_cutoffs(config.SCORE_CUTOFF)],
-         "predictionDistribution": hist_buckets(p_churn, [0, .2, .4, .6, .8, 1], ["0-20%", "20-40%", "40-60%", "60-80%", "80-100%"])},
+         # Sixths, so every bar sits inside ONE risk band (Low < 1/3 <= Medium < 2/3 <= High):
+         # bars 1-2 Low, 3-4 Medium, 5-6 High. Fifths would straddle the band edges.
+         "predictionDistribution": hist_buckets(p_churn, [0, 1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6, 1],
+                                                ["0-17%", "17-33%", "33-50%", "50-67%", "67-83%", "83-100%"])},
         {"id": "clv", "name": "Customer value (90 days)", "version": version, "algorithm": "LightGBM, Tweedie loss",
          "lastTrained": trained, "predictionCount": n, "batchLatencyMsPerCustomer": batch_ms("clv"),
          "metrics": {"test_mae": se["clv"]["selected"]["mae"], "test_spearman": se["clv"]["selected"]["spearman"],
@@ -324,21 +385,56 @@ def run() -> dict:
          "lastTrained": trained, "predictionCount": int(len(fc30)), "batchLatencyMsPerCustomer": None,
          "metrics": {"holdout_wape_30d": se["forecast"][fsel["name"]]["h30_wape"], "holdout_interval80_coverage": se["forecast"]["interval_80_coverage"]}},
     ]
+    # Performance trend per model: the selection-time (val / backtest) score next to the test
+    # score, so the monitoring page can show whether quality held on unseen data.
+    reports = config.FEATURES_DIR.parent.parent / "reports"
+    cm = json.loads((reports / "churn_metrics.json").read_text())
+    vm = json.loads((reports / "clv_metrics.json").read_text())
+    rm = json.loads((reports / "recommendation_metrics.json").read_text())
+    fm = json.loads((reports / "forecasting_metrics.json").read_text())
+    sm = json.loads((reports / "segmentation_metrics.json").read_text())
+    rec_val = next(r for r in rm["leaderboard"] if r["name"] == rcfg["name"] and r["track"] == "new")
+    fc_val = next(r for r in fm["leaderboard"] if r["name"] == fsel["name"])
+    trends = {
+        "churn": ("ROC-AUC", cm["val_detail"]["selected_all"]["roc_auc"], se["churn"]["all"]["roc_auc"]),
+        "clv": ("Spearman", vm["val_detail"]["selected_all"]["spearman"], se["clv"]["selected"]["spearman"]),
+        "segmentation": ("Churn separation AUC", sm["metrics"]["churn_separation_auc_val"], se["segments"]["churn_separation_auc"]),
+        "recommendation": ("NDCG@10 (discovery)", rec_val["ndcg"], se["recs"]["new"]["selected"]["ndcg"]),
+        "forecasting": ("WAPE 30 d", fc_val["h30_wape"], se["forecast"][fsel["name"]]["h30_wape"]),
+    }
+    for m in models:
+        label, val_v, test_v = trends[m["id"]]
+        m["performanceTrend"] = {"metric": label, "points": [{"period": "Validation / backtest", "value": float(val_v)},
+                                                              {"period": "Test (held out)", "value": float(test_v)}]}
     model_inputs = sorted(set(ccfg["features"]) | set(vcfg["features"]))
     drift_reference = {"reference_cutoff": str(REFERENCE_CUTOFF.date()), "n": int(len(reference)),
                        "features": {f: histogram_reference(reference[f]) for f in model_inputs},
                        "churn_score": histogram_reference(pd.Series(churn.predict_proba(churn_model, ccfg, reference))),
                        "clv_score": histogram_reference(pd.Series(clv.predict_clv(clv_model, vcfg, reference)))}
 
+    # --- What-if simulator artifacts (D31) -------------------------------------------------
+    # The API re-scores edited inputs on demand, so it needs (1) each customer's raw model
+    # inputs, (2) the churn model as plain numbers, (3) the CLV booster as LightGBM's own
+    # text format (loadable with lightgbm alone: no scikit-learn wrapper, no pickle).
+    customer_features = score[["CustomerID"] + model_inputs].reset_index(drop=True)
+    churn_linear = export_logreg(churn_model, ccfg["features"])
+    clv_model.booster_.save_model(str(OUT_DIR / "clv_lgbm.txt"))
+    simulator = {**simulator_spec(train, score, p_churn), "churn_features": ccfg["features"],
+                 "clv_features": vcfg["features"], "churn_linear": churn_linear, "clv_model_file": "clv_lgbm.txt"}
+
     # --- Write ---------------------------------------------------------------------------
     tables = {"customers": customers, "customer_risk_factors": factors, "recommendations": recommendations,
               "customer_monthly": customer_monthly, "customer_orders": customer_orders, "products": products,
               "product_monthly": product_monthly, "product_related": product_related, "bought_together": bought_together,
-              "daily_sales": daily_sales, "forecast": forecast, "country_revenue": country_revenue, "segments": seg_summary}
+              "daily_sales": daily_sales, "forecast": forecast, "country_revenue": country_revenue, "segments": seg_summary,
+              "customer_features": customer_features, "product_daily": product_daily, "country_daily": country_daily}
     for name, df in tables.items():
         df.to_parquet(OUT_DIR / f"{name}.parquet", index=False)
     metadata = {"generated_at": trained, "as_of": str(config.SCORE_CUTOFF.date()), "git_commit": git_commit(),
                 "snapshot_hash": file_hash(config.SNAPSHOTS_PATH), "kpis": kpis(sales), "risk_distribution": risk_distribution,
+                # KPI windows end here (exclusive): the API computes "last N days vs the N before" from
+                # daily_sales + customer_orders for whatever N the dashboard asks for.
+                "kpi_end": str(KPI_END.date()), "category_coverage": cat_cov, "simulator": simulator,
                 "insights": insights, "models": models, "forecast_origin": str(FORECAST_ORIGIN.date()),
                 "row_counts": {k: int(len(v)) for k, v in tables.items()}, "runtime_s": round(time.perf_counter() - t0, 2)}
     (OUT_DIR / "metadata.json").write_text(json.dumps(metadata, indent=2, default=str))

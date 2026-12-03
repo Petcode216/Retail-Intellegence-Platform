@@ -1,20 +1,27 @@
 # Progress
 
 ## Now
-**Milestone:** M10: Deploy (local). **Step:** M9 done 2026-12-02 (9a system eval + 9b batch scoring); running M10 next (D21).
-**Timebox:** test set used once per model; no changes to model choices after seeing test results (findings go to the report).
+**Milestone:** M11: Monitor. **Step:** M10 done 2026-12-03 (local deploy + dashboard fixes from Phát's review); M11 next.
+**Timebox:** monitoring uses the existing reference (2011-09-11) vs the scoring snapshot (2011-12-10) only; no new models, no retraining in M11.
 
 **Next steps, in order**
-1. **M10 Deploy (local, D21).** First `docker --version`. Files: `backend/app/{__init__,main,schemas,data}.py` (FastAPI + Pydantic models mirroring `src/lib/types.ts`, reading `data/predictions/`), `tests/test_api.py` (TestClient), `Dockerfile` + `.dockerignore` (+ `docker-compose.yml` if Docker exists), `src/lib/api.ts` switch to the real API behind `USING_MOCK_DATA` (frontend edit: optional, keep mock default). Endpoints under `/api/v1`: kpis, sales, forecast/{7|30}, countries, risk-distribution, insights, segments, customers (filters), customers/{id}, products, products/{id}, models, health. Measure latency (TestClient + simple loop). Record deploy options for Phát (Railway / Render / Fly.io; Supabase/Postgres for tables) without creating anything.
-2. **M11 Monitor:** `ml/monitoring/drift.py` PSI per model input + score distributions (scoring snapshot vs drift_reference.json), status Stable/Watch/Drifting (0.1 / 0.25), write `data/predictions/drift.json` (served by /models), report `reports/monitoring.md`; retraining trigger rule + label-feedback plan.
-3. **M12 Report:** `/report` flow: fill `~/Notes/ML/Retail-Intelligence-Platform/report.md`, publish as a Claude Doc.
+1. **M11 Monitor (local).** Files: `ml/monitoring/drift.py` (+ `__init__.py`), `tests/test_drift.py`, `reports/monitoring.md`.
+   - PSI per model input: bin the 2011-12-10 snapshot features with the decile edges stored in `data/predictions/drift_reference.json` (reference = 2011-09-11, the last snapshot the production model trained on); same for the churn and CLV score distributions. Status: Stable < 0.1 ≤ Watch < 0.25 ≤ Drifting.
+   - Write `data/predictions/drift.json` as `{"models": {"churn": [{feature, psi, status}], "clv": [...]}}`: `backend/app/data.py` already reads it and marks a model Degraded when any input is Drifting; the Monitoring page shows it via `/models`.
+   - Serving side: `/api/v1/ops/metrics` (p50/p95 per route) is the latency monitor; note the window cache must be cleared if predictions are ever reloaded into a running API (`Store._window_cache`).
+   - Audit `src/routes/monitoring.tsx` for invented numbers (as done for Predictions/Sales in M10) and replace them with `/models` values.
+   - Report: drift table + retraining trigger rule (e.g. any Drifting churn input or score PSI ≥ 0.25, or a labeled quarter showing AUC below the recency baseline) + label-feedback plan (labels arrive 90 days after scoring).
+   - Command `uv run python -m ml.monitoring.drift`. Done when: drift.json written, Monitoring page shows real PSI, tests green, monitoring.md cites the numbers.
+2. **M12 Report:** `/report` flow: fill `~/Notes/ML/Retail-Intelligence-Platform/report.md`, publish as a Claude Doc.
 
 ## For Phát's review (kept current at every milestone close; read this first)
 **Decisions made without your sign-off (D21 autonomous run):** D22 segmentation k = 4 (not 6) + production refit · D23 churn = logistic regression on window/rate features, no calibrator · D24 CLV = Tweedie LightGBM behind a ranking gate · D25 recs = buy-again (repeats) + item-CF (discovery) · D26 forecast = ARIMAX with weekday dummies, structural zeros · D27 pre-registered test protocol, risk bands = probability thirds.
+**M10 (decided with you):** D29 local Docker deploy, cloud options in `docs/deploy.md` (recommend Hugging Face Spaces) · D30 keyword product categories · D31 real-model what-if simulators (`/simulate`) · D32 windows vs snapshots, units, full catalog, dark dropdowns. Frontend fixes are in a separate commit so you can keep or drop them when merging with Lovable.
 **Bugs found and fixed along the way:** per-customer risk explanations first blamed recency for a customer who bought 3 days ago (collinearity + drift; fixed by grouped, population-centered factors, D28) · churn tie-break picked by row order (fixed to a deterministic sort + test, D23) · `recommend()` padded short lists with excluded products (fixed + test) · pandas 3 `concat` with an empty frame turned money columns into `object` (fixed in `history_at` + tests) · cohort retention counted the 9-day Dec 2011 as a month (D16).
+**M10 bugs found in your review and fixed:** customers list/profile crash (`predictedValue90D` from pydantic `to_camel`; contract test added) · KPI range tabs ignored (window endpoints) · invented model numbers shown as real (ROC-AUC "0.89" vs 0.740, CLV "MAE £41" vs £535, "Prophet + XGBoost", "95% intervals") · percent metrics 100× too small, popularity 100× too large · dropdown options invisible (no `color-scheme: dark`) · a first Docker build failed silently behind `| tail`.
 **Corrections to earlier statements:** reversed orders total £424k, not £436k; the third-largest reversed line was 60 picnic baskets at £649.50 (not "12,540 units") (D14, fixed in commit 0ca3411; 5e19dbd keeps the old text).
 **Test results to look at first:** `reports/system_eval.md`: all 5 pre-registered criteria pass; churn probabilities over-predict in Q4 (raw, by design D27); CLV totals 34% low in Q4; seasonal naive beat the forecast over the first week.
-**Open questions for you:** UI wording "churn probability" vs "90-day inactivity risk" (53% of churners come back) · `Product.category` has no source in the data (derive from descriptions or drop) · UI segment list shows 4 of its 6 names.
+**Open questions for you:** UI wording "churn probability" vs "90-day inactivity risk" (53% of churners come back) · UI segment list shows 4 of its 6 names · which host (if any) to deploy to, and whether Lovable can set build-time env vars (`VITE_USE_REAL_API`) · keep or drop the frontend commit when merging with Lovable · not yet audited for invented numbers: Monitoring (M11), Segmentation, customer profile; "Revenue at High Risk" sums only customers in the 200-row list.
 **Quizzes (answer any time):**
 - M1: a customer buys 6 on Jan 10 and 6 on Jan 20, cancels 6 on Jan 25: which purchase is removed, and what changes with `direction="forward"`? · Why does `python ml/pipeline/clean.py` work now but failed before?
 - M2: why did every cohort's last cell show 7–12% retention, and what would a churn model trained on monthly activity have learned?
@@ -24,6 +31,7 @@
 - M6: predicting £0 for everyone has a competitive MAE here. Why, and what stops it from being selected?
 - M7: why does "buy again" beat collaborative filtering on all purchases but can't compete on the discovery track?
 - M8: why is MAPE a bad metric for this series, and why do all models under-forecast Jul–Nov?
+- M10: `api-http.ts` returns `Promise<Customer[]>` and TypeScript compiled, so why didn't it catch `predictedValue90D`, and what would catch it at runtime? · Moving recency 58 → 200 days only raised churn 29% → 34%: why (D28), and what would the slider show if `recency_ratio` were NOT recomputed? · The window cache is keyed by days only: what would it serve if M11 reloaded predictions into a running API, and the simplest fix? · `curl` got every page with 200 but the API saw no requests: where does data fetching happen, and what does that imply when frontend and API live on different domains?
 
 ## Eval score history
 | Date | Step / change | Metric 1 | Metric 2 | Notes |
@@ -38,6 +46,7 @@
 | 2026-12-02 | M8 forecast (ARIMAX + weekday dummies) | WAPE 32.5% (7 d) / 32.3% (30 d) | seasonal naive 38.8% / 41.3% | 15 weekly origins Jul–Oct; bias −14.5% (Q4 climb); 30-day total error 15.6%; 80% interval × [0.64, 1.88] week 1. Tests 83. |
 | 2026-12-02 | M9a system eval on TEST (once, D27) | all 5 pre-registered criteria pass | churn AUC 0.740 (active 0.740 vs recency 0.603); CLV Spearman 0.522 vs 0.446, MAE £535 vs £586 | recs discovery NDCG 0.106 vs 0.055, buy-again 0.381; forecast 30-d WAPE 17.9% vs naive 25.6% (naive better at 7 d); churn over-predicts in Q4 (0.52 vs 0.43); CLV totals −34% (Q4); interval coverage 92%. Tests 87. |
 | 2026-12-02 | M9b batch scoring | 4,324 customers scored in 5.59 s | 13 tables + metadata + drift reference | risk Low/Medium/High = 38% / 39% / 23%; Champions = 22% of customers, 66% of predicted 90-d revenue; 30-day forecast £835k (15 closed days); grouped risk factors (D28). Tests 91. |
+| 2026-12-03 | M10 deploy (local) + dashboard fixes | tests 123/123 (contract 22 shapes, simulator parity 40/40, window invariants 30/90/180) | container p95 < 16 ms on 16/18 routes; simulator 4.9 ms; full catalog / clusters ~108 ms (819 / 371 KB) | image 836 MB, 338 MiB RAM, healthy in 6 s, non-root, no scikit-learn; categories cover 95% of revenue; cloud hosting not created (runbooks in docs/deploy.md). |
 
 ## Checklist
 - [x] M1 Data pipeline hardening (2026-12-01)
@@ -49,11 +58,12 @@
 - [x] M7 Recommendations (2026-12-02)
 - [x] M8 Sales forecast (2026-12-02)
 - [x] M9 System eval + batch scoring (2026-12-02)
-- [ ] M10 Deploy (decide with Phát)
+- [x] M10 Deploy, local (2026-12-03)
 - [ ] M11 Monitor (decide with Phát)
 - [ ] M12 Report
 
 ## Open questions
 - UI wording: the label is 90-day *inactivity* (53% of "churners" return later). Keep the UI name "churn probability" or rename to "inactivity risk"? Decide by M9 (affects `src/lib/types.ts` copy only).
-- The UI's `Product.category` has no source in the data. Derive from descriptions (keywords/clustering) or drop the field? Decide at M7 or M10.
+- ~~The UI's `Product.category` has no source in the data.~~ Resolved: keyword rules (D30).
+- Hosting: pick a provider (recommended Hugging Face Spaces, `docs/deploy.md`) and check whether Lovable supports build-time env vars.
 - Quiz answers from the M1 and M2 summaries (async): log any gaps in lesson.md at the next close.

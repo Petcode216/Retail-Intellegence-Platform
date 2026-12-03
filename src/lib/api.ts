@@ -4,6 +4,7 @@
  * fetch() against the FastAPI backend without changing any UI code.
  */
 
+import { httpApi } from "./api-http";
 import * as mock from "./mock-data";
 import type {
   BusinessInsight,
@@ -22,25 +23,33 @@ import type {
   ProductRecommendation,
   RiskDistribution,
   SalesPoint,
+  SimulationOverrides,
+  SimulationResult,
 } from "./types";
 
 /** Base URL of the future Python service. */
 export const API_BASE_URL = "/api/v1";
 
-/** Flip to false once the FastAPI backend is live. */
-export const USING_MOCK_DATA = true;
+/**
+ * Mock by default (Lovable preview has no backend). Set VITE_USE_REAL_API=true to call the
+ * FastAPI backend (backend/app/main.py) through ./api-http.ts instead.
+ */
+export const USING_MOCK_DATA = import.meta.env["VITE_USE_REAL_API"] !== "true";
 
 const resolve = <T,>(value: T): Promise<T> => Promise.resolve(value);
 
-export const api = {
-  getKpiSummary: (): Promise<KpiSummary> => resolve(mock.kpis),
+const mockApi = {
+  /** KPIs for the last `days` days vs the `days` before (the Overview 30D/90D/180D tabs). */
+  getKpiSummary: (days: number = 90): Promise<KpiSummary> => resolve(mock.kpisForWindow(days)),
 
   getSalesHistory: (): Promise<SalesPoint[]> => resolve(mock.salesHistory),
 
   getForecast: (horizonDays: 7 | 30): Promise<Forecast> =>
     resolve(horizonDays === 7 ? mock.forecast7 : mock.forecast30),
 
-  getRevenueByCountry: (): Promise<CountryRevenue[]> => resolve(mock.revenueByCountry),
+  // `days`: last N days (Overview range tabs); omit for all time. The mock has no per-day
+  // country/product data, so it ignores `days` and returns its all-time figures.
+  getRevenueByCountry: (_days?: number): Promise<CountryRevenue[]> => resolve(mock.revenueByCountry),
 
   getRiskDistribution: (): Promise<RiskDistribution[]> => resolve(mock.riskDistribution),
 
@@ -80,7 +89,7 @@ export const api = {
       })),
     ),
 
-  getProducts: (): Promise<Product[]> => resolve(mock.products),
+  getProducts: (_days?: number): Promise<Product[]> => resolve(mock.products),
 
   getProduct: (id: string): Promise<ProductDetail | null> =>
     resolve(mock.buildProductDetail(id) ?? null),
@@ -95,4 +104,11 @@ export const api = {
   getModels: (): Promise<MLModel[]> => resolve(mock.models),
 
   getCountries: (): Promise<string[]> => resolve(mock.COUNTRIES.map((c) => c.country)),
+
+  /** What-if: re-score one customer with some inputs moved (mock: illustrative formula). */
+  simulate: (customerId: string | undefined, overrides: SimulationOverrides = {}): Promise<SimulationResult> =>
+    resolve(mock.simulate(customerId, overrides)),
 };
+
+/** The service object every query uses: same shape either way, implementation by config. */
+export const api: typeof mockApi = USING_MOCK_DATA ? mockApi : httpApi;

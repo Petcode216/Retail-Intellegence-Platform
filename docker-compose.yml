@@ -1,0 +1,16 @@
+# Local stack: `docker compose up --build` -> API on http://localhost:8000 (docs at /docs).
+# Port 8000 busy on this machine? `API_PORT=8002 docker compose up --build` publishes it elsewhere.
+# The predictions folder is mounted read-only, so rerunning the batch job on the host
+# (`uv run python -m ml.scoring.batch`) + `docker compose restart api` serves fresh outputs
+# without rebuilding the image.
+services:
+  api:
+    build: .
+    image: retail-intel-api:latest
+    ports:
+      - "${API_PORT:-8000}:8000"  # host:container; the container always listens on 8000
+    environment:
+      CORS_ORIGINS: "http://localhost:3000,http://localhost:5173,http://localhost:8080"
+    volumes:
+      - ./data/predictions:/app/data/predictions:ro
+    restart: unless-stopped

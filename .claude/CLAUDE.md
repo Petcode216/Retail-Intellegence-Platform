@@ -20,6 +20,9 @@ Type: ML · Notes: ~/Notes/ML/Retail-Intelligence-Platform/ (lesson.md + report.
 - System eval on TEST (pre-registered D27; rerun only to reproduce): `uv run python -m ml.evaluation.system_eval`
 - Batch scoring (production refit + predictions for the API): `uv run python -m ml.scoring.batch` -> data/predictions/
 - MLflow UI: `uv run mlflow ui --backend-store-uri sqlite:///mlflow.db` (store + `mlruns/` gitignored; configured in `ml/tracking.py`)
+- API (dev): `uv run --group api uvicorn backend.app.main:app --port 8001` (port 8000 is taken by another local container); docs at /docs, latency at /api/v1/ops/metrics
+- Dashboard on the real API: `VITE_USE_REAL_API=true VITE_API_BASE_URL=http://localhost:8001/api/v1 node_modules/.bin/vite dev --port 8080` (without the flag it shows mock data)
+- Docker: `API_PORT=8002 docker compose up --build`; cloud options + runbooks in `docs/deploy.md` (nothing created)
 - Tests: `uv run pytest`
 - Run a notebook headless (saves outputs in place): `uv run jupyter nbconvert --to notebook --execute --inplace notebooks/<name>.ipynb`
 - Eval: per model, added from M5 on.
@@ -27,6 +30,8 @@ Type: ML · Notes: ~/Notes/ML/Retail-Intelligence-Platform/ (lesson.md + report.
 ## Environment
 - WSL2, 4.8 GB RAM (swap often full), 16 CPU threads, RTX 3050 4 GB (not needed: tree models on CPU). Keep memory low: load parquet, not Excel.
 - Raw data `data/raw/Online Retail.xlsx` (UCI, doi 10.24432/C5BW33) is gitignored; download it there to reproduce. Excel read takes ~25 s, so ingest caches `data/interim/raw.parquet`.
+- Dashboard debugging: browser `console.error` output (crash stacks) is forwarded to the Vite dev-server log by Lovable's error capture; headless check with Windows Edge `--headless=new --virtual-time-budget=15000 --dump-dom <url>`.
+- API changes after a batch rerun or code edit need an API restart (no --reload in the background server).
 - pandas 3.x: `astype(str)` keeps NaN as NaN (not the string "nan"); string columns use the `str` dtype; copy-on-write is on.
 - Lovable syncs `main`. ML work lives on branch `ml-platform` (D3). The tree holds uncommitted Lovable frontend files: stage explicit paths only, never `git add -A`.
 
@@ -35,6 +40,7 @@ Type: ML · Notes: ~/Notes/ML/Retail-Intelligence-Platform/ (lesson.md + report.
 - The test snapshot (cutoff 2011-09-11) is touched once, in M9.
 - Dates, horizon and paths come from `ml/config.py` only; training rows for an evaluation cutoff E come from `training_cutoffs(E)` (T + 90 d <= E). Exception: `notebooks/03_business_eda.ipynb` keeps its own date constants as a frozen M2 record.
 - Generated data goes to `data/interim` (cache) or `data/processed` (clean tables) or `data/features` (model inputs); raw is never modified.
+- API ↔ UI contract: any response shape change updates `src/lib/types.ts` and `backend/app/schemas.py` together (`tests/test_api.py` contract test fails otherwise); units follow the mock (percent metrics in percent units, shares 0–1).
 - Analysis numbers go through `note()` into a JSON file (`reports/eda_findings.json`); markdown reports cite only those (D17). Charts: reference data-viz palette (one color per single series, grey for context, no dual axes), saved to `reports/figures/`.
 
 ## Workflow
