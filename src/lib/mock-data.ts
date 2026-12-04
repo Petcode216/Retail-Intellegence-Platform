@@ -18,10 +18,13 @@ import type {
   Product,
   ProductDetail,
   ProductRecommendation,
+  RecommendationPrediction,
   RiskDistribution,
   RiskLevel,
   SalesPoint,
   SegmentName,
+  SimulationOverrides,
+  SimulationResult,
 } from "./types";
 
 /* ---------- deterministic PRNG ---------- */
@@ -478,7 +481,14 @@ export const revenueByCountry: CountryRevenue[] = COUNTRIES.map((c) => ({
 export const riskDistribution: RiskDistribution[] = (["Low", "Medium", "High"] as RiskLevel[]).map(
   (level) => {
     const count = customers.filter((c) => c.riskLevel === level).length;
-    return { level, count, share: round2(count / customers.length) };
+    const inBand = customers.filter((c) => c.riskLevel === level);
+    // lifetimeSpend mirrors the API: summed over every customer in the band.
+    return {
+      level,
+      count,
+      share: round2(count / customers.length),
+      lifetimeSpend: round2(inBand.reduce((acc, c) => acc + c.monetary, 0)),
+    };
   },
 );
 
@@ -526,14 +536,25 @@ export const churnPredictions: ChurnPrediction[] = [...customers]
     churnProbability: c.churnProbability,
     riskLevel: c.riskLevel,
     predictedAt: isoDay(0),
+    segment: c.segment,
+    country: c.country,
+    recencyDays: c.recencyDays,
+    monetary: c.monetary,
   }));
 
 export const clvPredictions: ClvPrediction[] = [...customers]
   .sort((a, b) => b.predictedValue90d - a.predictedValue90d)
   .slice(0, 40)
-  .map((c) => ({ customerId: c.id, predictedValue: c.predictedValue90d, horizonDays: 90 }));
+  .map((c) => ({
+    customerId: c.id,
+    predictedValue: c.predictedValue90d,
+    horizonDays: 90,
+    segment: c.segment,
+    country: c.country,
+    monetary: c.monetary,
+  }));
 
-export const recommendationPredictions: ProductRecommendation[] = customers
+export const recommendationPredictions: RecommendationPrediction[] = customers
   .slice(0, 40)
   .map((c, i) => {
     const p = products[(i * 3) % products.length]!;
@@ -542,6 +563,7 @@ export const recommendationPredictions: ProductRecommendation[] = customers
       productId: p.id,
       productDescription: p.description,
       score: round2(0.55 + ((i * 7) % 40) / 100),
+      segment: c.segment,
     };
   });
 
@@ -713,3 +735,66 @@ export const models: MLModel[] = [
     ],
   },
 ];
+
+
+/* ---------- window KPIs (mirrors GET /kpis?days=N) ---------- */
+/** Last `days` of the mock history vs the `days` before it. The mock has 180 days, so a
+ * 180-day window has no prior period and reports 0% change. Customers are not in the daily
+ * mock series, so their count is scaled from the full-period figure. */
+export function kpisForWindow(days: number): KpiSummary {
+  const recent = salesHistory.slice(-days);
+  const prior = salesHistory.slice(-2 * days, -days);
+  const sum = (arr: SalesPoint[], k: "revenue" | "orders") => arr.reduce((a, p) => a + p[k], 0);
+  const change = (now: number, before: number) => (before ? round2(((now - before) / before) * 100) : 0);
+  const revenue = sum(recent, "revenue");
+  const orders = sum(recent, "orders");
+  const priorRevenue = sum(prior, "revenue");
+  const priorOrders = sum(prior, "orders");
+  const aov = revenue / Math.max(1, orders);
+  const priorAov = priorRevenue / Math.max(1, priorOrders);
+  return {
+    totalRevenue: round2(revenue),
+    totalOrders: orders,
+    totalCustomers: Math.round((kpis.totalCustomers * days) / salesHistory.length),
+    avgOrderValue: round2(aov),
+    revenueChangePct: change(revenue, priorRevenue),
+    ordersChangePct: change(orders, priorOrders),
+    customersChangePct: kpis.customersChangePct,
+    aovChangePct: change(aov, priorAov),
+  };
+}
+
+/* ---------- what-if simulator (mock only) ---------- */
+/** ILLUSTRATIVE formula for the Lovable preview, which has no backend. The real simulator
+ * (GET /simulate) scores the production logistic regression + LightGBM models instead. */
+export function simulate(customerId: string | undefined, overrides: SimulationOverrides): SimulationResult {
+  const c = customers.find((x) => x.id === customerId) ?? customers[0]!;
+  const base = {
+    recency_days: c.recencyDays,
+    n_invoices_90d: Math.min(c.frequency, 6),
+    spend_90d: round2(c.monetary * 0.3),
+    aov: c.avgOrderValue,
+  };
+  const x = { ...base, ...overrides };
+  const prob = (v: typeof base) =>
+    1 / (1 + Math.exp(-(-0.4 + v.recency_days / 60 - v.n_invoices_90d * 0.35 - v.spend_90d / 4000)));
+  const value = (v: typeof base) => round2(v.spend_90d * (1 - prob(v)) * 1.1);
+  const p = prob(x);
+  const drivers = [
+    { key: "recency_days" as const, label: "Days since last purchase", min: 1, max: 254, step: 1 },
+    { key: "n_invoices_90d" as const, label: "Orders in the last 90 days", min: 0, max: 9, step: 1 },
+    { key: "spend_90d" as const, label: "Spend in the last 90 days (£)", min: 0, max: 6000, step: 10 },
+    { key: "aov" as const, label: "Average order value (£)", min: 37, max: 2000, step: 5 },
+  ].map((d) => ({ ...d, value: x[d.key], baselineValue: base[d.key], max: Math.max(d.max, base[d.key]) }));
+  return {
+    customerId: c.id,
+    segment: c.segment,
+    churnProbability: p,
+    riskLevel: p < 1 / 3 ? "Low" : p < 2 / 3 ? "Medium" : "High",
+    predictedValue90d: value(x),
+    baselineChurnProbability: prob(base),
+    baselinePredictedValue90d: value(base),
+    drivers,
+    extrapolated: false,
+  };
+}

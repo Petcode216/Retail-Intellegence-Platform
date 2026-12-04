@@ -1,0 +1,181 @@
+{
+  "metrics": {
+    "k": 4,
+    "silhouette_val": 0.248,
+    "davies_bouldin_val": 1.209,
+    "stability_ari_val": 0.815,
+    "churn_separation_auc_val": 0.712,
+    "transfer_ari_val_model_on_score": 0.4,
+    "pca_explained_variance_val": 0.725,
+    "names_val": [
+      "At Risk",
+      "Champions",
+      "Lost Customers",
+      "New Customers"
+    ],
+    "names_prod": [
+      "At Risk",
+      "Champions",
+      "Lost Customers",
+      "New Customers"
+    ]
+  },
+  "k_search": [
+    {
+      "k": 2,
+      "silhouette": 0.3094,
+      "davies_bouldin": 1.249,
+      "stability_ari": 0.9604,
+      "inertia": 11351.2005,
+      "min_cluster_share": 0.3769
+    },
+    {
+      "k": 3,
+      "silhouette": 0.3057,
+      "davies_bouldin": 1.1815,
+      "stability_ari": 0.9545,
+      "inertia": 9117.8594,
+      "min_cluster_share": 0.152
+    },
+    {
+      "k": 4,
+      "silhouette": 0.2476,
+      "davies_bouldin": 1.209,
+      "stability_ari": 0.8146,
+      "inertia": 7635.0514,
+      "min_cluster_share": 0.13
+    },
+    {
+      "k": 5,
+      "silhouette": 0.2254,
+      "davies_bouldin": 1.2982,
+      "stability_ari": 0.7691,
+      "inertia": 6847.4934,
+      "min_cluster_share": 0.1158
+    },
+    {
+      "k": 6,
+      "silhouette": 0.2258,
+      "davies_bouldin": 1.2525,
+      "stability_ari": 0.8215,
+      "inertia": 6140.56,
+      "min_cluster_share": 0.1147
+    },
+    {
+      "k": 7,
+      "silhouette": 0.2208,
+      "davies_bouldin": 1.2454,
+      "stability_ari": 0.7699,
+      "inertia": 5722.679,
+      "min_cluster_share": 0.0458
+    },
+    {
+      "k": 8,
+      "silhouette": 0.2219,
+      "davies_bouldin": 1.2659,
+      "stability_ari": 0.7283,
+      "inertia": 5346.5199,
+      "min_cluster_share": 0.0444
+    },
+    {
+      "k": 9,
+      "silhouette": 0.2186,
+      "davies_bouldin": 1.2386,
+      "stability_ari": 0.7533,
+      "inertia": 5035.0417,
+      "min_cluster_share": 0.044
+    },
+    {
+      "k": 10,
+      "silhouette": 0.2203,
+      "davies_bouldin": 1.2162,
+      "stability_ari": 0.6721,
+      "inertia": 4760.7248,
+      "min_cluster_share": 0.0355
+    }
+  ],
+  "segments_val": [
+    {
+      "segment": "Champions",
+      "customers": 693,
+      "share": 0.246,
+      "median_recency_days": 17.0,
+      "median_purchase_days": 5.0,
+      "median_monetary": 1665.48,
+      "median_tenure_days": 181.0,
+      "churn_rate_next90": 0.199,
+      "mean_revenue_next90": 1623.001
+    },
+    {
+      "segment": "At Risk",
+      "customers": 1035,
+      "share": 0.368,
+      "median_recency_days": 76.0,
+      "median_purchase_days": 2.0,
+      "median_monetary": 546.32,
+      "median_tenure_days": 123.0,
+      "churn_rate_next90": 0.554,
+      "mean_revenue_next90": 278.73
+    },
+    {
+      "segment": "New Customers",
+      "customers": 366,
+      "share": 0.13,
+      "median_recency_days": 19.0,
+      "median_purchase_days": 1.0,
+      "median_monetary": 320.74,
+      "median_tenure_days": 24.5,
+      "churn_rate_next90": 0.604,
+      "mean_revenue_next90": 182.445
+    },
+    {
+      "segment": "Lost Customers",
+      "customers": 721,
+      "share": 0.256,
+      "median_recency_days": 102.0,
+      "median_purchase_days": 1.0,
+      "median_monetary": 165.0,
+      "median_tenure_days": 118.0,
+      "churn_rate_next90": 0.752,
+      "mean_revenue_next90": 81.165
+    }
+  ],
+  "segments_prod": [
+    {
+      "segment": "Champions",
+      "customers": 947,
+      "share": 0.219,
+      "median_recency_days": 11.0,
+      "median_purchase_days": 7.0,
+      "median_monetary": 2898.26,
+      "median_tenure_days": 335.0
+    },
+    {
+      "segment": "At Risk",
+      "customers": 1478,
+      "share": 0.342,
+      "median_recency_days": 66.0,
+      "median_purchase_days": 3.0,
+      "median_monetary": 919.295,
+      "median_tenure_days": 262.0
+    },
+    {
+      "segment": "New Customers",
+      "customers": 819,
+      "share": 0.189,
+      "median_recency_days": 30.0,
+      "median_purchase_days": 1.0,
+      "median_monetary": 337.28,
+      "median_tenure_days": 45.0
+    },
+    {
+      "segment": "Lost Customers",
+      "customers": 1080,
+      "share": 0.25,
+      "median_recency_days": 213.0,
+      "median_purchase_days": 1.0,
+      "median_monetary": 219.81,
+      "median_tenure_days": 260.0
+    }
+  ]
+}

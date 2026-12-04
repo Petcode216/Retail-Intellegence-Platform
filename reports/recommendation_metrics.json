@@ -1,0 +1,317 @@
+{
+  "eval_cutoff": "2011-06-13",
+  "n_users_all": 1341,
+  "n_users_new": 1282,
+  "catalog_size": 3174,
+  "selected": {
+    "all": {
+      "name": "buy_again",
+      "family": "buy_again",
+      "n_neighbors": 0
+    },
+    "new": {
+      "name": "item_cf_binary_20",
+      "family": "item_cf",
+      "weighting": "binary",
+      "n_neighbors": 20
+    }
+  },
+  "leaderboard": [
+    {
+      "name": "buy_again",
+      "family": "buy_again",
+      "track": "all",
+      "precision": 0.357,
+      "recall": 0.1738,
+      "ndcg": 0.4107,
+      "hit_rate": 0.8777,
+      "n_users": 1341,
+      "coverage": 0.4099
+    },
+    {
+      "name": "hybrid_rep5",
+      "family": "hybrid",
+      "track": "all",
+      "precision": 0.2967,
+      "recall": 0.1444,
+      "ndcg": 0.3483,
+      "hit_rate": 0.8315,
+      "n_users": 1341,
+      "coverage": 0.5123
+    },
+    {
+      "name": "hybrid_rep3",
+      "family": "hybrid",
+      "track": "all",
+      "precision": 0.2799,
+      "recall": 0.1337,
+      "ndcg": 0.333,
+      "hit_rate": 0.8158,
+      "n_users": 1341,
+      "coverage": 0.4597
+    },
+    {
+      "name": "item_cf_log1p_10",
+      "family": "item_cf",
+      "track": "all",
+      "precision": 0.2582,
+      "recall": 0.1088,
+      "ndcg": 0.278,
+      "hit_rate": 0.7278,
+      "n_users": 1341,
+      "coverage": 0.3834
+    },
+    {
+      "name": "item_cf_binary_20",
+      "family": "item_cf",
+      "track": "all",
+      "precision": 0.2586,
+      "recall": 0.1083,
+      "ndcg": 0.2777,
+      "hit_rate": 0.7301,
+      "n_users": 1341,
+      "coverage": 0.408
+    },
+    {
+      "name": "item_cf_log1p_20",
+      "family": "item_cf",
+      "track": "all",
+      "precision": 0.2555,
+      "recall": 0.1049,
+      "ndcg": 0.2753,
+      "hit_rate": 0.7226,
+      "n_users": 1341,
+      "coverage": 0.3557
+    },
+    {
+      "name": "item_cf_binary_10",
+      "family": "item_cf",
+      "track": "all",
+      "precision": 0.253,
+      "recall": 0.1071,
+      "ndcg": 0.2744,
+      "hit_rate": 0.7166,
+      "n_users": 1341,
+      "coverage": 0.4389
+    },
+    {
+      "name": "item_cf_binary_50",
+      "family": "item_cf",
+      "track": "all",
+      "precision": 0.2443,
+      "recall": 0.1009,
+      "ndcg": 0.2671,
+      "hit_rate": 0.7248,
+      "n_users": 1341,
+      "coverage": 0.3702
+    },
+    {
+      "name": "item_cf_log1p_50",
+      "family": "item_cf",
+      "track": "all",
+      "precision": 0.2442,
+      "recall": 0.0995,
+      "ndcg": 0.266,
+      "hit_rate": 0.7256,
+      "n_users": 1341,
+      "coverage": 0.3292
+    },
+    {
+      "name": "item_cf_log1p_200",
+      "family": "item_cf",
+      "track": "all",
+      "precision": 0.2427,
+      "recall": 0.0988,
+      "ndcg": 0.2655,
+      "hit_rate": 0.7293,
+      "n_users": 1341,
+      "coverage": 0.2984
+    },
+    {
+      "name": "item_cf_binary_200",
+      "family": "item_cf",
+      "track": "all",
+      "precision": 0.2378,
+      "recall": 0.0986,
+      "ndcg": 0.261,
+      "hit_rate": 0.7315,
+      "n_users": 1341,
+      "coverage": 0.3399
+    },
+    {
+      "name": "popularity",
+      "family": "popularity",
+      "track": "all",
+      "precision": 0.1463,
+      "recall": 0.0506,
+      "ndcg": 0.1581,
+      "hit_rate": 0.6428,
+      "n_users": 1341,
+      "coverage": 0.0032
+    },
+    {
+      "name": "item_cf_binary_20",
+      "family": "item_cf",
+      "track": "new",
+      "precision": 0.1175,
+      "recall": 0.0755,
+      "ndcg": 0.1391,
+      "hit_rate": 0.5546,
+      "n_users": 1282,
+      "coverage": 0.316
+    },
+    {
+      "name": "item_cf_binary_10",
+      "family": "item_cf",
+      "track": "new",
+      "precision": 0.1129,
+      "recall": 0.0711,
+      "ndcg": 0.136,
+      "hit_rate": 0.553,
+      "n_users": 1282,
+      "coverage": 0.3784
+    },
+    {
+      "name": "item_cf_log1p_20",
+      "family": "item_cf",
+      "track": "new",
+      "precision": 0.1093,
+      "recall": 0.0718,
+      "ndcg": 0.1309,
+      "hit_rate": 0.5289,
+      "n_users": 1282,
+      "coverage": 0.2921
+    },
+    {
+      "name": "item_cf_log1p_10",
+      "family": "item_cf",
+      "track": "new",
+      "precision": 0.1069,
+      "recall": 0.0676,
+      "ndcg": 0.129,
+      "hit_rate": 0.5335,
+      "n_users": 1282,
+      "coverage": 0.3308
+    },
+    {
+      "name": "item_cf_binary_50",
+      "family": "item_cf",
+      "track": "new",
+      "precision": 0.1084,
+      "recall": 0.066,
+      "ndcg": 0.1287,
+      "hit_rate": 0.5273,
+      "n_users": 1282,
+      "coverage": 0.2716
+    },
+    {
+      "name": "item_cf_log1p_50",
+      "family": "item_cf",
+      "track": "new",
+      "precision": 0.1044,
+      "recall": 0.0648,
+      "ndcg": 0.1242,
+      "hit_rate": 0.5047,
+      "n_users": 1282,
+      "coverage": 0.2552
+    },
+    {
+      "name": "hybrid_rep3",
+      "family": "hybrid",
+      "track": "new",
+      "precision": 0.1044,
+      "recall": 0.0648,
+      "ndcg": 0.1242,
+      "hit_rate": 0.5047,
+      "n_users": 1282,
+      "coverage": 0.2552
+    },
+    {
+      "name": "hybrid_rep5",
+      "family": "hybrid",
+      "track": "new",
+      "precision": 0.1044,
+      "recall": 0.0648,
+      "ndcg": 0.1242,
+      "hit_rate": 0.5047,
+      "n_users": 1282,
+      "coverage": 0.2552
+    },
+    {
+      "name": "item_cf_log1p_200",
+      "family": "item_cf",
+      "track": "new",
+      "precision": 0.0977,
+      "recall": 0.0609,
+      "ndcg": 0.117,
+      "hit_rate": 0.4977,
+      "n_users": 1282,
+      "coverage": 0.2187
+    },
+    {
+      "name": "item_cf_binary_200",
+      "family": "item_cf",
+      "track": "new",
+      "precision": 0.0977,
+      "recall": 0.0613,
+      "ndcg": 0.1168,
+      "hit_rate": 0.5023,
+      "n_users": 1282,
+      "coverage": 0.2331
+    },
+    {
+      "name": "popularity",
+      "family": "popularity",
+      "track": "new",
+      "precision": 0.0668,
+      "recall": 0.0323,
+      "ndcg": 0.0724,
+      "hit_rate": 0.4189,
+      "n_users": 1282,
+      "coverage": 0.0154
+    }
+  ],
+  "bought_together_pairs_val": 6420,
+  "bought_together_example": [
+    {
+      "StockCode": "10002",
+      "other": "21181",
+      "count": 20,
+      "support": 0.002300000051036477,
+      "lift": 4.853000164031982,
+      "confidence": 0.2816999852657318
+    },
+    {
+      "StockCode": "10002",
+      "other": "20725",
+      "count": 27,
+      "support": 0.003100000089034438,
+      "lift": 4.568699836730957,
+      "confidence": 0.38029998540878296
+    },
+    {
+      "StockCode": "10002",
+      "other": "22197",
+      "count": 21,
+      "support": 0.002400000113993883,
+      "lift": 4.423299789428711,
+      "confidence": 0.29580000042915344
+    },
+    {
+      "StockCode": "10002",
+      "other": "22961",
+      "count": 20,
+      "support": 0.002300000051036477,
+      "lift": 4.287099838256836,
+      "confidence": 0.2816999852657318
+    },
+    {
+      "StockCode": "10002",
+      "other": "22383",
+      "count": 20,
+      "support": 0.002300000051036477,
+      "lift": 4.249499797821045,
+      "confidence": 0.2816999852657318
+    }
+  ]
+}

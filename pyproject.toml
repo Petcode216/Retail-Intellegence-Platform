@@ -1,0 +1,54 @@
+[project]
+name = "retail-intellegence-platform"
+version = "0.1.0"
+description = "End-to-end ML platform on the UCI Online Retail dataset: segments, churn, CLV, recommendations, sales forecast."
+readme = "README.md"
+authors = [
+    { name = "Petcode216" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "ipykernel>=7.4.0",
+    "lightgbm>=4.7.0",
+    "matplotlib>=3.11.2",
+    "mlflow>=3.18.0",
+    "numpy>=2.5.3",
+    "openpyxl>=3.1.5",
+    "pandas>=3.0.6",
+    "pyarrow>=25.0.1",
+    "scikit-learn>=1.9.1",
+    "seaborn>=0.13.2",
+    "statsmodels>=0.15.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.5,<0.13.0"]
+build-backend = "uv_build"
+
+# The importable package is `ml/` at the repo root (not the default src/<name>/ layout,
+# because src/ belongs to the React frontend). `uv sync` installs it in editable mode, so
+# `import ml.pipeline...` works from anywhere: tests, notebooks, `python -m`.
+[tool.uv]
+# `uv sync` / `uv run` install the API group too (tests import FastAPI).
+default-groups = ["dev", "api"]
+
+[tool.uv.build-backend]
+module-name = "ml"
+module-root = ""
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[dependency-groups]
+api = [
+    "fastapi>=0.165.0",
+    "lightgbm>=4.7.0",
+    "pandas>=3.0.6",
+    "pyarrow>=25.0.1",
+    "uvicorn>=0.55.0",
+]
+dev = [
+    "httpx>=0.29.0",
+    "nbconvert>=7.17.2",
+    "pytest>=9.2.0",
+]
