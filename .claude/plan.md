@@ -47,7 +47,7 @@ Each milestone is split into steps in `progress.md`. Every milestone states its 
 8. **M8 Sales forecast**: daily revenue on a 6-day trading week; seasonal-naive / moving-average baselines → ETS/SARIMA → LightGBM with lags + calendar; 7- and 30-day horizons with intervals. Eval: rolling-origin backtest MAE/RMSE, interval coverage (D9).
 9. **System eval (M9)**: one final test-snapshot evaluation per model with bootstrap CIs; error analysis by slice (UK vs non-UK, new vs returning, frequency bands); calibration on test; batch scoring at cutoff 2011-12-10 → prediction tables matching `src/lib/types.ts`.
 10. **Deploy (M10)**: decision point with Phát. Options to compare then: FastAPI serving precomputed predictions + on-demand endpoints in Docker (Railway / Render / Fly.io); predictions in PostgreSQL/Supabase; wire `src/lib/api.ts` to the API.
-11. **Monitor (M11)**: decision point with Phát. Options: input drift (PSI per feature, as the UI expects), prediction-distribution drift, MLflow model registry/versions, latency logging, label-arrival feedback and retraining trigger.
+11. **Monitor (M11)**: decision point with Phát. Options: input drift (PSI per feature, as the UI expects), prediction-distribution drift, MLflow model registry/versions, latency logging, label-arrival feedback and retraining trigger. **Descoped at wrap-up (D36):** only the drift reference and the latency endpoint exist; models show "Not monitored".
 12. **Report (M12)**: `/report` writes the end-to-end report.
 
 ## Verification

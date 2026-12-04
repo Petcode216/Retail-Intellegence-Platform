@@ -1,18 +1,12 @@
 # Progress
 
 ## Now
-**Milestone:** M11: Monitor. **Step:** M10 done 2026-12-03; pre-publish bug sweep + README done 2026-12-04 (D33–D35), PR to `main` pending Phát's yes; M11 next.
-**Timebox:** monitoring uses the existing reference (2011-09-11) vs the scoring snapshot (2011-12-10) only; no new models, no retraining in M11.
+**Milestone:** M12: Report. **Step:** M11 descoped 2026-12-04 (D36); PR #1 (`ml-platform` -> `main`) merged at Phát's request; next: Phát types `/report`.
+**Timebox:** none left; the project is wrapping up.
 
 **Next steps, in order**
-1. **M11 Monitor (local).** Files: `ml/monitoring/drift.py` (+ `__init__.py`), `tests/test_drift.py`, `reports/monitoring.md`.
-   - PSI per model input: bin the 2011-12-10 snapshot features with the decile edges stored in `data/predictions/drift_reference.json` (reference = 2011-09-11, the last snapshot the production model trained on); same for the churn and CLV score distributions. Status: Stable < 0.1 ≤ Watch < 0.25 ≤ Drifting.
-   - Write `data/predictions/drift.json` as `{"models": {"churn": [{feature, psi, status}], "clv": [...]}}`: `backend/app/data.py` already reads it and marks a model Degraded when any input is Drifting; the Monitoring page shows it via `/models`.
-   - Serving side: `/api/v1/ops/metrics` (p50/p95 per route) is the latency monitor; note the window cache must be cleared if predictions are ever reloaded into a running API (`Store._window_cache`).
-   - Monitoring copy already audited (D34: fake retrain button, "56.2k calls", "24h cadence", "PSI > 0.20" removed). Left for M11: the drift table rows (empty state until drift.json exists), and whether a model with no drift data should say "Healthy" (open question).
-   - Report: drift table + retraining trigger rule (e.g. any Drifting churn input or score PSI ≥ 0.25, or a labeled quarter showing AUC below the recency baseline) + label-feedback plan (labels arrive 90 days after scoring).
-   - Command `uv run python -m ml.monitoring.drift`. Done when: drift.json written, Monitoring page shows real PSI, tests green, monitoring.md cites the numbers.
-2. **M12 Report:** `/report` flow: fill `~/Notes/ML/Retail-Intelligence-Platform/report.md`, publish as a Claude Doc.
+1. **M12 Report** (`/report`, started by Phát): fill `~/Notes/ML/Retail-Intelligence-Platform/report.md` (Monitor milestone descoped: report anyway, D36), Phát reviews, publish as a Claude Doc.
+2. Future work, not planned: the M11 drift job (PSI per input + score vs `drift_reference.json`, written to `data/predictions/drift.json`, which the API already reads; models then switch from "Not monitored" to Healthy/Degraded), a retraining rule, hosting (`docs/deploy.md`).
 
 ## For Phát's review (kept current at every milestone close; read this first)
 **Decisions made without your sign-off (D21 autonomous run):** D22 segmentation k = 4 (not 6) + production refit · D23 churn = logistic regression on window/rate features, no calibrator · D24 CLV = Tweedie LightGBM behind a ranking gate · D25 recs = buy-again (repeats) + item-CF (discovery) · D26 forecast = ARIMAX with weekday dummies, structural zeros · D27 pre-registered test protocol, risk bands = probability thirds.
@@ -22,7 +16,7 @@
 **M10 bugs found in your review and fixed:** customers list/profile crash (`predictedValue90D` from pydantic `to_camel`; contract test added) · KPI range tabs ignored (window endpoints) · invented model numbers shown as real (ROC-AUC "0.89" vs 0.740, CLV "MAE £41" vs £535, "Prophet + XGBoost", "95% intervals") · percent metrics 100× too small, popularity 100× too large · dropdown options invisible (no `color-scheme: dark`) · a first Docker build failed silently behind `| tail`.
 **Corrections to earlier statements:** reversed orders total £424k, not £436k; the third-largest reversed line was 60 picnic baskets at £649.50 (not "12,540 units") (D14, fixed in commit 0ca3411; 5e19dbd keeps the old text).
 **Test results to look at first:** `reports/system_eval.md`: all 5 pre-registered criteria pass; churn probabilities over-predict in Q4 (raw, by design D27); CLV totals 34% low in Q4; seasonal naive beat the forecast over the first week.
-**Open questions for you:** UI wording "churn probability" vs "90-day inactivity risk" (53% of churners come back) · UI segment list shows 4 of its 6 names · which host (if any) to deploy to, and whether Lovable can set build-time env vars (`VITE_USE_REAL_API`) · keep or drop the frontend commit when merging with Lovable (merging the PR keeps it) · should models without drift data show "Healthy" or "Not monitored" (M11).
+**Open questions for you:** UI wording "churn probability" vs "90-day inactivity risk" (53% of churners come back) · UI segment list shows 4 of its 6 names · which host (if any) to deploy to, and whether Lovable can set build-time env vars (`VITE_USE_REAL_API`) · keep or drop the frontend commit when merging with Lovable (merging the PR keeps it).
 **Quizzes (answer any time):**
 - M1: a customer buys 6 on Jan 10 and 6 on Jan 20, cancels 6 on Jan 25: which purchase is removed, and what changes with `direction="forward"`? · Why does `python ml/pipeline/clean.py` work now but failed before?
 - M2: why did every cohort's last cell show 7–12% retention, and what would a churn model trained on monthly activity have learned?
@@ -48,6 +42,7 @@
 | 2026-12-02 | M8 forecast (ARIMAX + weekday dummies) | WAPE 32.5% (7 d) / 32.3% (30 d) | seasonal naive 38.8% / 41.3% | 15 weekly origins Jul–Oct; bias −14.5% (Q4 climb); 30-day total error 15.6%; 80% interval × [0.64, 1.88] week 1. Tests 83. |
 | 2026-12-02 | M9a system eval on TEST (once, D27) | all 5 pre-registered criteria pass | churn AUC 0.740 (active 0.740 vs recency 0.603); CLV Spearman 0.522 vs 0.446, MAE £535 vs £586 | recs discovery NDCG 0.106 vs 0.055, buy-again 0.381; forecast 30-d WAPE 17.9% vs naive 25.6% (naive better at 7 d); churn over-predicts in Q4 (0.52 vs 0.43); CLV totals −34% (Q4); interval coverage 92%. Tests 87. |
 | 2026-12-02 | M9b batch scoring | 4,324 customers scored in 5.59 s | 13 tables + metadata + drift reference | risk Low/Medium/High = 38% / 39% / 23%; Champions = 22% of customers, 66% of predicted 90-d revenue; 30-day forecast £835k (15 closed days); grouped risk factors (D28). Tests 91. |
+| 2026-12-04 | Wrap-up: M11 descoped, "Not monitored" status (D36) | tests 126/126 | all 5 models "Not monitored" (no drift report) | PR #1 merged into `main` (merge commit; history and hashes kept). |
 | 2026-12-04 | Pre-publish bug sweep (D33, D34) + README | tests 125/125 (2 new regression) | recent buyers (≤ 7 d) blamed on recency 60% → 16% | predictions byte-identical after batch rerun; High-risk lifetime spend £268k (UI showed £0); mock mode renders clean; tsc/lint: no new issues. |
 | 2026-12-03 | M10 deploy (local) + dashboard fixes | tests 123/123 (contract 22 shapes, simulator parity 40/40, window invariants 30/90/180) | container p95 < 16 ms on 16/18 routes; simulator 4.9 ms; full catalog / clusters ~108 ms (819 / 371 KB) | image 836 MB, 338 MiB RAM, healthy in 6 s, non-root, no scikit-learn; categories cover 95% of revenue; cloud hosting not created (runbooks in docs/deploy.md). |
 
@@ -62,7 +57,7 @@
 - [x] M8 Sales forecast (2026-12-02)
 - [x] M9 System eval + batch scoring (2026-12-02)
 - [x] M10 Deploy, local (2026-12-03)
-- [ ] M11 Monitor (decide with Phát)
+- [~] M11 Monitor: descoped at wrap-up (D36, 2026-12-04)
 - [ ] M12 Report
 
 ## Open questions

@@ -57,6 +57,16 @@ def _date(ts) -> str:
     return pd.Timestamp(ts).strftime("%Y-%m-%d")
 
 
+def model_status(drift: list[dict]) -> str:
+    """Health of one model from its drift rows (drift.json, written by a drift job if one runs).
+
+    No rows -> "Not monitored" (D36): nothing was checked, so "Healthy" would be a claim without
+    evidence. Any input Drifting (PSI >= 0.25) -> "Degraded". Otherwise "Healthy"."""
+    if not drift:
+        return "Not monitored"
+    return "Degraded" if any(d["status"] == "Drifting" for d in drift) else "Healthy"
+
+
 @dataclass
 class Store:
     directory: Path
@@ -351,13 +361,13 @@ class Store:
                  "product_description": r.description if isinstance(r.description, str) else "",
                  "score": r.score, "segment": seg[r.CustomerID]} for r in top1.itertuples()]
 
-    def models(self) -> list[dict]:
+    def models(self) -> list[dict]:  # model cards for the Monitoring page; status from model_status()
         fmt = {"roc_auc": "ratio", "brier": "ratio", "ece": "ratio", "mae": "currency", "spearman": "ratio",
                "capture": "percent", "coverage": "percent", "wape": "percent", "ndcg": "ratio", "hit_rate": "percent", "auc": "ratio"}
         out = []
         for m in self.meta["models"]:
             drift = self.drift.get("models", {}).get(m["id"], [])
-            status = "Degraded" if any(d["status"] == "Drifting" for d in drift) else "Healthy"
+            status = model_status(drift)
             metrics = []
             for k, v in m["metrics"].items():
                 f = next((f for key, f in fmt.items() if key in k), "number")

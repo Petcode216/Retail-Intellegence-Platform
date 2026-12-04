@@ -164,7 +164,8 @@ export interface MLModel {
   name: string;
   version: string;
   algorithm: string;
-  status: "Healthy" | "Degraded" | "Training";
+  /** "Not monitored" = no drift report for this model (D36): nothing was checked. */
+  status: "Healthy" | "Degraded" | "Training" | "Not monitored";
   lastTrained: string;
   predictionCount: number;
   inferenceLatencyMs: number;

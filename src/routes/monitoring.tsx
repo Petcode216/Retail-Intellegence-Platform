@@ -38,6 +38,13 @@ const TREND_METRIC: Record<string, string> = {
   recommendation: "NDCG@10, discovery",
   forecasting: "30-day WAPE (lower is better)",
 };
+/** Badge colours per status. Grey for "Not monitored": no check ran, so neither good nor bad. */
+const statusClass = (status: string) =>
+  status === "Degraded"
+    ? "bg-amber/15 text-amber border border-amber/30"
+    : status === "Not monitored"
+      ? "bg-secondary text-muted-foreground border border-border"
+      : "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
 /** The batch job is the only way predictions (and retrained models) are produced. */
 const RETRAIN_CMD = "uv run python -m ml.scoring.batch";
 /** Plain count with k/M suffix (was compactCurrency(...).replace("£", "")). */
@@ -57,14 +64,17 @@ function ModelMonitoringPage() {
   }, [models, selectedModelId]);
 
   const fleetStats = useMemo(() => {
-    if (!models.length) return { total: 0, healthy: 0, degraded: 0, driftingFeatures: 0 };
+    if (!models.length)
+      return { total: 0, healthy: 0, degraded: 0, notMonitored: 0, driftingFeatures: 0 };
     const healthy = models.filter((m) => m.status === "Healthy").length;
     const degraded = models.filter((m) => m.status === "Degraded").length;
+    const notMonitored = models.filter((m) => m.status === "Not monitored").length;
     const driftingFeatures = models.flatMap((m) => m.drift).filter((d) => d.status === "Drifting").length;
     return {
       total: models.length,
       healthy,
       degraded,
+      notMonitored,
       driftingFeatures,
     };
   }, [models]);
@@ -102,16 +112,24 @@ function ModelMonitoringPage() {
             Model Governance & Drift Monitoring
           </h1>
           <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
-            Batch models scored on 2011-12-10: held-out test metrics, prediction distributions and
-            input drift (PSI) against the 2011-09-11 snapshot the production models last trained on.
+            Batch models scored on 2011-12-10: held-out test metrics and prediction distributions.
+            Input drift (PSI) vs the 2011-09-11 training snapshot is not computed (monitoring
+            descoped).
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-mono">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            <span>{fleetStats.healthy} Healthy</span>
-          </div>
+          {fleetStats.healthy > 0 && (
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-mono">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              <span>{fleetStats.healthy} Healthy</span>
+            </div>
+          )}
+          {fleetStats.notMonitored > 0 && (
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-secondary/50 border border-border text-muted-foreground text-xs font-mono">
+              <span>{fleetStats.notMonitored} Not monitored</span>
+            </div>
+          )}
           {fleetStats.degraded > 0 && (
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber/10 border border-amber/20 text-amber text-xs font-mono">
               <AlertTriangle className="h-3.5 w-3.5" />
@@ -186,7 +204,6 @@ function ModelMonitoringPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {models.map((m) => {
             const isSelected = m.id === selectedModelId;
-            const isDegraded = m.status === "Degraded";
             return (
               <button
                 key={m.id}
@@ -202,11 +219,7 @@ function ModelMonitoringPage() {
                     {m.version}
                   </span>
                   <span
-                    className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-medium ${
-                      isDegraded
-                        ? "bg-amber/15 text-amber border border-amber/30"
-                        : "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-                    }`}
+                    className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-medium whitespace-nowrap ${statusClass(m.status)}`}
                   >
                     {m.status}
                   </span>
@@ -234,11 +247,7 @@ function ModelMonitoringPage() {
                   {activeModel.version}
                 </span>
                 <span
-                  className={`px-2 py-0.5 rounded text-xs font-mono font-medium ${
-                    activeModel.status === "Degraded"
-                      ? "bg-amber/15 text-amber border border-amber/30"
-                      : "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-                  }`}
+                  className={`px-2 py-0.5 rounded text-xs font-mono font-medium ${statusClass(activeModel.status)}`}
                 >
                   {activeModel.status}
                 </span>

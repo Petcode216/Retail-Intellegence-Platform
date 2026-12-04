@@ -222,7 +222,9 @@ class MLModel(CamelModel):
     name: str
     version: str
     algorithm: str
-    status: Literal["Healthy", "Degraded", "Training"]
+    # "Not monitored" (D36): no drift report for this model, so nothing was checked; saying
+    # "Healthy" there would claim a check that never ran.
+    status: Literal["Healthy", "Degraded", "Training", "Not monitored"]
     last_trained: str
     prediction_count: int
     inference_latency_ms: float

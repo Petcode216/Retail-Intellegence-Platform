@@ -6,7 +6,7 @@ Every model is compared against a simple baseline, selected on a validation snap
 
 ![Dashboard overview: 90-day KPIs, model-driven business signals and the revenue trend](docs/images/dashboard-overview.png)
 
-> **Status:** milestones M1–M10 done (pipeline → models → system evaluation → local Docker deploy). Next: M11 monitoring (feature drift), M12 final report. Details: [PROGRESS.md](PROGRESS.md).
+> **Status:** milestones M1–M10 done (pipeline → models → system evaluation → local Docker deploy). Drift monitoring was descoped: the reference distributions are stored, and the dashboard marks models "Not monitored" rather than "Healthy". Details: [PROGRESS.md](PROGRESS.md).
 
 ---
 

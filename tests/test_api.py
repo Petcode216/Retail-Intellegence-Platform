@@ -227,3 +227,15 @@ def test_prediction_rows_carry_customer_context_and_risk_spend_covers_everyone(c
     high = cust.loc[cust["risk_level"] == "High", "monetary"].sum()
     assert high > 0 and bands["High"]["lifetimeSpend"] == pytest.approx(high)
     assert sum(b["lifetimeSpend"] for b in bands.values()) == pytest.approx(cust["monetary"].sum())
+
+
+# --- Model status: no drift report means "Not monitored", not "Healthy" (D36) ----------------
+def test_model_status_rule_and_endpoint_agree(client):
+    from backend.app.data import model_status
+    assert model_status([]) == "Not monitored"  # nothing checked: no claim of health
+    assert model_status([{"feature": "x", "psi": 0.05, "status": "Stable"}]) == "Healthy"
+    assert model_status([{"feature": "x", "psi": 0.05, "status": "Stable"},
+                         {"feature": "y", "psi": 0.31, "status": "Drifting"}]) == "Degraded"
+    # The endpoint applies the same rule to whatever drift data exists (none today).
+    for m in client.get("/api/v1/models").json():
+        assert m["status"] == model_status(m["drift"])
